@@ -17,8 +17,9 @@ function LoginFormInner() {
   const { login } = useAuth();
   const { locale } = useI18n();
 
-  const [email, setEmail] = useState('admin@quizarena.local');
-  const [password, setPassword] = useState('quizarena123');
+  const isDev = process.env.NODE_ENV === 'development';
+  const [email, setEmail] = useState(isDev ? 'admin@quizarena.local' : '');
+  const [password, setPassword] = useState(isDev ? 'quizarena123' : '');
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -34,13 +35,17 @@ function LoginFormInner() {
       } else if (user.roles.includes('ADMIN') || user.roles.includes('SUPER_ADMIN')) {
         router.replace('/admin');
       } else {
-        router.replace('/referee/demo/live');
+        router.replace('/referee');
       }
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.message);
       } else {
-        setError('Unable to connect to QUIZ ARENA server (port 4000)');
+        setError(
+          locale === 'th'
+            ? 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ QUIZ ARENA ได้ กรุณารอสักครู่แล้วลองใหม่อีกครั้ง'
+            : 'Unable to connect to QUIZ ARENA server. Please wait a moment and try again.',
+        );
       }
     } finally {
       setIsSubmitting(false);
@@ -98,6 +103,8 @@ function LoginFormInner() {
                   id="email"
                   type="email"
                   required
+                  autoComplete="email"
+                  placeholder="name@school.ac.th"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="qa-control qa-focus w-full min-h-11 rounded-[8px] border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-3.5 text-sm text-[var(--text-primary)]"
@@ -111,6 +118,8 @@ function LoginFormInner() {
                   id="password"
                   type="password"
                   required
+                  autoComplete="current-password"
+                  placeholder="••••••••"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="qa-control qa-focus w-full min-h-11 rounded-[8px] border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-3.5 text-sm text-[var(--text-primary)]"
@@ -129,31 +138,33 @@ function LoginFormInner() {
             </form>
           </SurfaceCard>
 
-          <SurfaceCard level="surface" padding="sm" className="space-y-2 text-xs">
-            <div className="font-semibold text-[var(--text-secondary)]">
-              {locale === 'th' ? 'บัญชีทดสอบเริ่มต้น (Local Dev — รหัสผ่าน: quizarena123)' : 'Seeded Dev Accounts (Password: quizarena123)'}
-            </div>
-            <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3">
-              {[
-                { label: 'Super Admin', email: 'superadmin@quizarena.local' },
-                { label: 'Admin', email: 'admin@quizarena.local' },
-                { label: 'Referee (403 Test)', email: 'referee@quizarena.local' },
-              ].map((acc) => (
-                <button
-                  key={acc.email}
-                  type="button"
-                  onClick={() => {
-                    setEmail(acc.email);
-                    setPassword('quizarena123');
-                  }}
-                  className="rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-2 text-left hover:border-[var(--accent-primary)] cursor-pointer"
-                >
-                  <div className="font-semibold text-[var(--text-primary)]">{acc.label}</div>
-                  <div className="truncate text-[10px] text-[var(--text-secondary)]">{acc.email}</div>
-                </button>
-              ))}
-            </div>
-          </SurfaceCard>
+          {isDev && (
+            <SurfaceCard level="surface" padding="sm" className="space-y-2 text-xs">
+              <div className="font-semibold text-[var(--text-secondary)]">
+                {locale === 'th' ? 'บัญชีทดสอบเริ่มต้น (Local Dev — รหัสผ่าน: quizarena123)' : 'Seeded Dev Accounts (Password: quizarena123)'}
+              </div>
+              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3">
+                {[
+                  { label: 'Super Admin', email: 'superadmin@quizarena.local' },
+                  { label: 'Admin', email: 'admin@quizarena.local' },
+                  { label: 'Referee (403 Test)', email: 'referee@quizarena.local' },
+                ].map((acc) => (
+                  <button
+                    key={acc.email}
+                    type="button"
+                    onClick={() => {
+                      setEmail(acc.email);
+                      setPassword('quizarena123');
+                    }}
+                    className="rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-2 text-left hover:border-[var(--accent-primary)] cursor-pointer"
+                  >
+                    <div className="font-semibold text-[var(--text-primary)]">{acc.label}</div>
+                    <div className="truncate text-[10px] text-[var(--text-secondary)]">{acc.email}</div>
+                  </button>
+                ))}
+              </div>
+            </SurfaceCard>
+          )}
         </div>
       </main>
     </div>
