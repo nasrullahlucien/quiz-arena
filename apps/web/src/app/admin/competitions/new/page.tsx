@@ -10,10 +10,12 @@ import {
   ArrowLeft,
   ArrowRight,
   Smartphone,
+  Search,
 } from 'lucide-react';
 import type { MobileOptionDisplayMode, RoundFormat } from '@quiz-arena/shared';
 import {
   Button,
+  DrawerDialog,
   MathContentRenderer,
   ServerCountdownTimer,
   StatusBadge,
@@ -94,6 +96,25 @@ function WizardInner() {
   const [subjects, setSubjects] = useState<SubjectOption[]>([]);
   const [questions, setQuestions] = useState<BankQuestion[]>([]);
   const [sets, setSets] = useState<SetOption[]>([]);
+
+  // Step 3 Search / Filter + Quick-Create Question Drawer
+  const [qSearch, setQSearch] = useState('');
+  const [qDiffFilter, setQDiffFilter] = useState<'ALL' | 'EASY' | 'MEDIUM' | 'HARD'>('ALL');
+  const [quickOpen, setQuickOpen] = useState(false);
+  const [quickSubjectId, setQuickSubjectId] = useState('');
+  const [quickDifficulty, setQuickDifficulty] = useState<'EASY' | 'MEDIUM' | 'HARD'>('MEDIUM');
+  const [quickType, setQuickType] = useState<'MULTIPLE_CHOICE' | 'SHORT_ANSWER'>('MULTIPLE_CHOICE');
+  const [quickPrompt, setQuickPrompt] = useState('');
+  const [quickRefAnswer, setQuickRefAnswer] = useState('');
+  const [quickExplanation, setQuickExplanation] = useState('');
+  const [quickOpts, setQuickOpts] = useState([
+    { optionKey: 'A', optionText: '', isCorrect: true },
+    { optionKey: 'B', optionText: '', isCorrect: false },
+    { optionKey: 'C', optionText: '', isCorrect: false },
+    { optionKey: 'D', optionText: '', isCorrect: false },
+  ]);
+  const [quickSaving, setQuickSaving] = useState(false);
+  const [quickError, setQuickError] = useState<string | null>(null);
 
   // Step 1
   const [eventId, setEventId] = useState(searchParams.get('eventId') ?? '');
@@ -565,39 +586,116 @@ function WizardInner() {
         {/* STEP 3: QUESTIONS SELECTION PER ROUND */}
         {step === 3 && (
           <SurfaceCard level="surface" padding="lg" className="space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-base font-bold">
-                Step 3: Select Questions per Round (Creates Immutable Snapshots)
-              </h2>
-              <div className="flex flex-wrap gap-1.5">
-                {rounds.map((r, idx) => (
-                  <button
-                    key={r.id}
-                    type="button"
-                    onClick={() => setActiveRoundIdx(idx)}
-                    className={[
-                      'rounded-[8px] border px-3 py-1.5 text-xs font-semibold cursor-pointer',
-                      activeRoundIdx === idx
-                        ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-white'
-                        : 'border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]',
-                    ].join(' ')}
-                  >
-                    {r.title} ({getEstimatedRoundQuestionCount(r)} Qs)
-                  </button>
-                ))}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-bold">
+                  Step 3: เลือกหรือเพิ่มข้อสอบในแต่ละรอบ (Select Questions per Round)
+                </h2>
+                <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                  ติ๊กเลือกจากคลังด้านล่าง, เลือกเป็นชุด, สุ่มอัตโนมัติ หรือกดปุ่ม <strong>+ สร้างข้อสอบใหม่</strong> เพื่อเพิ่มใส่รอบนี้ทันที
+                </p>
               </div>
+              <Button
+                variant="primary"
+                size="sm"
+                leftIcon={<Plus className="h-4 w-4" />}
+                onClick={() => {
+                  if (!quickSubjectId && subjects[0]) setQuickSubjectId(subjects[0].id);
+                  setQuickError(null);
+                  setQuickOpen(true);
+                }}
+              >
+                + สร้างข้อสอบใหม่ใส่รอบนี้ทันที
+              </Button>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              {rounds.map((r, idx) => (
+                <button
+                  key={r.id}
+                  type="button"
+                  onClick={() => setActiveRoundIdx(idx)}
+                  className={[
+                    'rounded-[8px] border px-3 py-1.5 text-xs font-semibold cursor-pointer',
+                    activeRoundIdx === idx
+                      ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-white'
+                      : 'border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]',
+                  ].join(' ')}
+                >
+                  {r.title} ({getEstimatedRoundQuestionCount(r)} Qs)
+                </button>
+              ))}
             </div>
 
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
               {/* Manual Selection */}
-              <div className="space-y-2 rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5">
-                <div className="text-xs font-bold text-[var(--text-primary)]">
-                  1. Manual Selection ({activeRound.manualQuestionIds.length})
+              <div className="space-y-2.5 rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-xs font-bold text-[var(--text-primary)]">
+                    1. เลือกเองทีละข้อ ({activeRound.manualQuestionIds.length})
+                  </div>
+                  <div className="flex items-center gap-1.5 text-[11px]">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateRound(activeRoundIdx, {
+                          manualQuestionIds: questions.map((q) => q.id),
+                        })
+                      }
+                      className="text-[var(--accent-primary-text)] hover:underline cursor-pointer"
+                    >
+                      เลือกทั้งหมด
+                    </button>
+                    <span className="text-[var(--text-muted)]">|</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateRound(activeRoundIdx, { manualQuestionIds: [] })
+                      }
+                      className="text-[var(--text-secondary)] hover:underline cursor-pointer"
+                    >
+                      ล้าง
+                    </button>
+                  </div>
                 </div>
+
+                {/* Search & Difficulty Filter */}
+                <div className="flex gap-1.5">
+                  <div className="relative flex-1">
+                    <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[var(--text-muted)]" />
+                    <input
+                      value={qSearch}
+                      onChange={(e) => setQSearch(e.target.value)}
+                      placeholder="ค้นหาโจทย์..."
+                      className="qa-control w-full min-h-8 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] pl-8 pr-2 text-xs"
+                    />
+                  </div>
+                  <select
+                    value={qDiffFilter}
+                    onChange={(e) =>
+                      setQDiffFilter(e.target.value as 'ALL' | 'EASY' | 'MEDIUM' | 'HARD')
+                    }
+                    className="qa-control min-h-8 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 text-xs"
+                  >
+                    <option value="ALL">ทุกระดับ</option>
+                    <option value="EASY">EASY</option>
+                    <option value="MEDIUM">MEDIUM</option>
+                    <option value="HARD">HARD</option>
+                  </select>
+                </div>
+
                 <div className="max-h-72 space-y-1.5 overflow-y-auto">
-                  {questions.map((q) => {
-                    const checked = activeRound.manualQuestionIds.includes(q.id);
-                    return (
+                  {questions
+                    .filter((q) => {
+                      if (qDiffFilter !== 'ALL' && q.difficulty !== qDiffFilter) return false;
+                      if (qSearch.trim() && !q.promptText.toLowerCase().includes(qSearch.trim().toLowerCase())) {
+                        return false;
+                      }
+                      return true;
+                    })
+                    .map((q) => {
+                      const checked = activeRound.manualQuestionIds.includes(q.id);
+                      return (
                       <label
                         key={q.id}
                         className="flex items-start gap-2 rounded-[6px] p-2 hover:bg-[var(--bg-elevated)] cursor-pointer text-xs"
@@ -1010,6 +1108,226 @@ function WizardInner() {
           </div>
         </div>
       </div>
+
+      {/* Quick-Create Question Drawer (Adds to Question Bank + Auto-Selects into Active Round) */}
+      <DrawerDialog
+        open={quickOpen}
+        onClose={() => setQuickOpen(false)}
+        title={`สร้างข้อสอบใหม่ -> เพิ่มเข้า "${activeRound?.title ?? ''}"`}
+        side="right"
+      >
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setQuickError(null);
+            setQuickSaving(true);
+            try {
+              const subjectId = quickSubjectId || subjects[0]?.id || '';
+              const payload =
+                quickType === 'MULTIPLE_CHOICE'
+                  ? {
+                      subjectId,
+                      difficulty: quickDifficulty,
+                      questionType: 'MULTIPLE_CHOICE',
+                      promptText: quickPrompt.trim(),
+                      explanation: quickExplanation.trim(),
+                      referenceAnswerText: '',
+                      tags: [],
+                      options: quickOpts.map((o, idx) => ({
+                        optionKey: o.optionKey,
+                        optionText: o.optionText.trim(),
+                        isCorrect: o.isCorrect,
+                        orderIndex: idx,
+                      })),
+                    }
+                  : {
+                      subjectId,
+                      difficulty: quickDifficulty,
+                      questionType: 'SHORT_ANSWER',
+                      promptText: quickPrompt.trim(),
+                      explanation: quickExplanation.trim(),
+                      referenceAnswerText: quickRefAnswer.trim(),
+                      tags: [],
+                      options: [],
+                    };
+
+              const res = await apiFetch<{ question: BankQuestion }>('/api/questions', {
+                method: 'POST',
+                body: JSON.stringify(payload),
+              });
+
+              const created = res.question;
+              setQuestions((prev) => [created, ...prev]);
+              updateRound(activeRoundIdx, {
+                manualQuestionIds: Array.from(
+                  new Set([created.id, ...activeRound.manualQuestionIds]),
+                ),
+              });
+
+              // Reset form for quick next entry
+              setQuickPrompt('');
+              setQuickRefAnswer('');
+              setQuickExplanation('');
+              setQuickOpts([
+                { optionKey: 'A', optionText: '', isCorrect: true },
+                { optionKey: 'B', optionText: '', isCorrect: false },
+                { optionKey: 'C', optionText: '', isCorrect: false },
+                { optionKey: 'D', optionText: '', isCorrect: false },
+              ]);
+              setQuickOpen(false);
+            } catch (err) {
+              setQuickError(
+                err instanceof ApiError ? err.message : 'ไม่สามารถบันทึกข้อสอบได้ กรุณาตรวจสอบข้อมูล',
+              );
+            } finally {
+              setQuickSaving(false);
+            }
+          }}
+          className="space-y-3.5 text-xs"
+        >
+          {quickError && (
+            <div className="rounded-[8px] border border-[var(--status-danger-border)] bg-[var(--status-danger-soft)] p-2.5 text-[var(--status-danger-text)]">
+              {quickError}
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-2">
+            <div className="space-y-1">
+              <label className="font-semibold text-[var(--text-secondary)]">วิชา (Subject)</label>
+              <select
+                value={quickSubjectId || subjects[0]?.id || ''}
+                onChange={(e) => setQuickSubjectId(e.target.value)}
+                className="qa-control w-full min-h-9 rounded-[8px] border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-2.5"
+              >
+                {subjects.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1">
+              <label className="font-semibold text-[var(--text-secondary)]">ความยาก</label>
+              <select
+                value={quickDifficulty}
+                onChange={(e) =>
+                  setQuickDifficulty(e.target.value as 'EASY' | 'MEDIUM' | 'HARD')
+                }
+                className="qa-control w-full min-h-9 rounded-[8px] border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-2.5"
+              >
+                <option value="EASY">EASY</option>
+                <option value="MEDIUM">MEDIUM</option>
+                <option value="HARD">HARD</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="space-y-1">
+            <label className="font-semibold text-[var(--text-secondary)]">ประเภทคำถาม</label>
+            <select
+              value={quickType}
+              onChange={(e) =>
+                setQuickType(e.target.value as 'MULTIPLE_CHOICE' | 'SHORT_ANSWER')
+              }
+              className="qa-control w-full min-h-9 rounded-[8px] border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-2.5"
+            >
+              <option value="MULTIPLE_CHOICE">ปรนัย (Multiple Choice A/B/C/D)</option>
+              <option value="SHORT_ANSWER">อัตนัย / ตอบสั้น (Short Answer — เหมาะกับ Round 2)</option>
+            </select>
+          </div>
+
+          <div className="space-y-1">
+            <label className="font-semibold text-[var(--text-secondary)]">
+              โจทย์คำถาม * (รองรับสมการ LaTeX เช่น $E=mc^2$)
+            </label>
+            <textarea
+              required
+              minLength={3}
+              rows={3}
+              value={quickPrompt}
+              onChange={(e) => setQuickPrompt(e.target.value)}
+              placeholder="พิมพ์โจทย์คำถามที่นี่..."
+              className="qa-control w-full rounded-[8px] border border-[var(--border-strong)] bg-[var(--bg-canvas)] p-2.5 text-sm"
+            />
+            {quickPrompt.trim() && (
+              <div className="rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5">
+                <div className="mb-1 text-[10px] font-semibold text-[var(--text-muted)]">
+                  Preview:
+                </div>
+                <MathContentRenderer content={quickPrompt} />
+              </div>
+            )}
+          </div>
+
+          {quickType === 'MULTIPLE_CHOICE' ? (
+            <div className="space-y-2">
+              <div className="font-semibold text-[var(--text-secondary)]">
+                ตัวเลือก (ติ๊กวงกลมหน้าข้อที่เป็นคำตอบที่ถูกต้อง) *
+              </div>
+              {quickOpts.map((opt, idx) => (
+                <div key={opt.optionKey} className="flex items-center gap-2">
+                  <input
+                    type="radio"
+                    name="quickCorrect"
+                    checked={opt.isCorrect}
+                    onChange={() =>
+                      setQuickOpts((prev) =>
+                        prev.map((o, i) => ({ ...o, isCorrect: i === idx })),
+                      )
+                    }
+                    className="h-4 w-4 accent-[var(--status-success)] cursor-pointer"
+                    aria-label={`Mark ${opt.optionKey} correct`}
+                  />
+                  <span className="w-5 text-center font-bold">{opt.optionKey}</span>
+                  <input
+                    required
+                    value={opt.optionText}
+                    onChange={(e) =>
+                      setQuickOpts((prev) =>
+                        prev.map((o, i) =>
+                          i === idx ? { ...o, optionText: e.target.value } : o,
+                        ),
+                      )
+                    }
+                    placeholder={`ข้อความตัวเลือก ${opt.optionKey}`}
+                    className="qa-control flex-1 min-h-9 rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-2.5 text-sm"
+                  />
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="space-y-1">
+              <label className="font-semibold text-[var(--text-secondary)]">
+                เฉลยอ้างอิงสำหรับกรรมการ (Reference Answer) *
+              </label>
+              <input
+                required
+                value={quickRefAnswer}
+                onChange={(e) => setQuickRefAnswer(e.target.value)}
+                placeholder="พิมพ์คำตอบที่ถูกต้อง..."
+                className="qa-control w-full min-h-9 rounded-[8px] border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-2.5 text-sm"
+              />
+            </div>
+          )}
+
+          <div className="space-y-1">
+            <label className="font-semibold text-[var(--text-secondary)]">
+              คำอธิบายเฉลย (ไม่บังคับ)
+            </label>
+            <textarea
+              rows={2}
+              value={quickExplanation}
+              onChange={(e) => setQuickExplanation(e.target.value)}
+              placeholder="อธิบายวิธีคิดสั้น ๆ สำหรับแสดงตอนเฉลย..."
+              className="qa-control w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2.5 text-sm"
+            />
+          </div>
+
+          <Button type="submit" variant="primary" fullWidth isLoading={quickSaving}>
+            บันทึกและเพิ่มเข้าสู่รอบนี้ทันที
+          </Button>
+        </form>
+      </DrawerDialog>
     </AdminShell>
   );
 }
