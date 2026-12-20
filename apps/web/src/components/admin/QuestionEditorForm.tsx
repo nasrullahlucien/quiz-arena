@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Plus, Trash2, Save, Monitor, Smartphone } from 'lucide-react';
+import { Plus, Trash2, Save, Monitor, Smartphone, Check } from 'lucide-react';
 import {
   Button,
   MathContentRenderer,
@@ -35,6 +35,23 @@ export interface QuestionEditorInitial {
   tags: string[];
   options: QuestionOptionDraft[];
 }
+
+const OPTION_PALETTES = [
+  { border: '#3985E8', badgeBg: '#3985E8', softBg: 'rgba(57, 133, 232, 0.08)' },
+  { border: '#20C997', badgeBg: '#20C997', softBg: 'rgba(32, 201, 151, 0.08)' },
+  { border: '#F5B942', badgeBg: '#D99B16', softBg: 'rgba(245, 185, 66, 0.09)' },
+  { border: '#8B7CF6', badgeBg: '#8B7CF6', softBg: 'rgba(139, 124, 246, 0.08)' },
+  { border: '#EF5350', badgeBg: '#EF5350', softBg: 'rgba(239, 83, 80, 0.08)' },
+  { border: '#64748B', badgeBg: '#64748B', softBg: 'rgba(100, 116, 139, 0.08)' },
+];
+
+const LATEX_CHIPS = [
+  { label: '$...$', snippet: ' $x$ ' },
+  { label: 'เศษส่วน', snippet: ' $\\frac{a}{b}$ ' },
+  { label: 'ยกกำลัง', snippet: ' $x^2$ ' },
+  { label: 'รากที่สอง', snippet: ' $\\sqrt{x}$ ' },
+  { label: '×', snippet: ' $\\times$ ' },
+];
 
 export function QuestionEditorForm({
   initial,
@@ -181,15 +198,27 @@ export function QuestionEditorForm({
           </div>
           <div className="space-y-1">
             <label className="text-xs font-semibold text-[var(--text-secondary)]">Difficulty</label>
-            <select
-              value={difficulty}
-              onChange={(e) => setDifficulty(e.target.value as 'EASY' | 'MEDIUM' | 'HARD')}
-              className="qa-control qa-focus w-full min-h-10 rounded-[8px] border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-3 text-sm"
-            >
-              <option value="EASY">EASY</option>
-              <option value="MEDIUM">MEDIUM</option>
-              <option value="HARD">HARD</option>
-            </select>
+            <div className="grid grid-cols-3 gap-1 rounded-[8px] border border-[var(--border-strong)] bg-[var(--bg-canvas)] p-1 min-h-10">
+              {(['EASY', 'MEDIUM', 'HARD'] as const).map((lvl) => (
+                <button
+                  key={lvl}
+                  type="button"
+                  onClick={() => setDifficulty(lvl)}
+                  className={[
+                    'rounded-[6px] text-[11px] font-bold transition-colors cursor-pointer',
+                    difficulty === lvl
+                      ? lvl === 'EASY'
+                        ? 'bg-[var(--status-success)] text-white'
+                        : lvl === 'MEDIUM'
+                          ? 'bg-[var(--status-warning)] text-[#0B1120]'
+                          : 'bg-[var(--status-danger)] text-white'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
+                  ].join(' ')}
+                >
+                  {lvl}
+                </button>
+              ))}
+            </div>
           </div>
           <div className="space-y-1">
             <label className="text-xs font-semibold text-[var(--text-secondary)]">Question Type</label>
@@ -207,26 +236,39 @@ export function QuestionEditorForm({
         </div>
 
         <div className="space-y-1.5">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <label className="text-xs font-semibold text-[var(--text-secondary)]">
-              Question Prompt (Supports LaTeX `$...$` and `$$...$$`) *
+              โจทย์คำถาม (Question Prompt — รองรับสมการ LaTeX) *
             </label>
-            <StatusBadge tone="purple">KaTeX Live</StatusBadge>
+            <div className="flex flex-wrap items-center gap-1">
+              {LATEX_CHIPS.map((chip) => (
+                <button
+                  key={chip.label}
+                  type="button"
+                  onClick={() => setPromptText((prev) => prev + chip.snippet)}
+                  className="rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text-secondary)] hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary-text)] cursor-pointer"
+                >
+                  + {chip.label}
+                </button>
+              ))}
+              <StatusBadge tone="purple">KaTeX Live</StatusBadge>
+            </div>
           </div>
           <textarea
             required
             rows={4}
             value={promptText}
             onChange={(e) => setPromptText(e.target.value)}
-            className="qa-control qa-focus w-full rounded-[8px] border border-[var(--border-strong)] bg-[var(--bg-canvas)] p-3 text-sm font-mono"
+            placeholder="พิมพ์โจทย์คำถามที่นี่..."
+            className="qa-control qa-focus w-full rounded-[12px] border-2 border-[var(--border-strong)] bg-[var(--bg-canvas)] p-3.5 text-base leading-relaxed"
           />
         </div>
 
         {questionType === 'MULTIPLE_CHOICE' ? (
-          <div className="space-y-2.5">
+          <div className="space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-[var(--text-secondary)]">
-                Options (Select exactly 1 correct answer)
+                การ์ดตัวเลือก A / B / C / D (กดปุ่มวงกลมมุมขวาเพื่อเลือกคำตอบที่ถูก 1 ข้อ)
               </span>
               {options.length < 6 && (
                 <Button
@@ -235,60 +277,96 @@ export function QuestionEditorForm({
                   leftIcon={<Plus className="h-3.5 w-3.5" />}
                   onClick={addOption}
                 >
-                  Add Option
+                  เพิ่มตัวเลือก
                 </Button>
               )}
             </div>
-            {options.map((opt, idx) => (
-              <div
-                key={idx}
-                className="flex items-center gap-2 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2"
-              >
-                <input
-                  type="radio"
-                  name="correctOption"
-                  checked={opt.isCorrect}
-                  onChange={() => setCorrectKey(idx)}
-                  aria-label={`Mark option ${opt.optionKey} as correct`}
-                  className="h-4 w-4 accent-[var(--status-success)] cursor-pointer"
-                />
-                <input
-                  value={opt.optionKey}
-                  onChange={(e) =>
-                    setOptions((prev) =>
-                      prev.map((o, i) =>
-                        i === idx ? { ...o, optionKey: e.target.value.toUpperCase() } : o,
-                      ),
-                    )
-                  }
-                  maxLength={4}
-                  className="w-12 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1.5 text-center text-xs font-bold"
-                />
-                <input
-                  required
-                  value={opt.optionText}
-                  onChange={(e) =>
-                    setOptions((prev) =>
-                      prev.map((o, i) =>
-                        i === idx ? { ...o, optionText: e.target.value } : o,
-                      ),
-                    )
-                  }
-                  placeholder="Option text or $LaTeX$"
-                  className="flex-1 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-sm"
-                />
-                {options.length > 2 && (
-                  <button
-                    type="button"
-                    onClick={() => removeOption(idx)}
-                    className="p-1.5 text-[var(--text-secondary)] hover:text-[var(--status-danger)] cursor-pointer"
-                    aria-label="Remove option"
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {options.map((opt, idx) => {
+                const pal = OPTION_PALETTES[idx % OPTION_PALETTES.length] ?? OPTION_PALETTES[0]!;
+                return (
+                  <div
+                    key={idx}
+                    style={{
+                      borderColor: opt.isCorrect ? 'var(--status-success)' : pal.border,
+                      backgroundColor: pal.softBg,
+                    }}
+                    className={[
+                      'relative rounded-[12px] border-2 p-3 space-y-2.5 transition-all',
+                      opt.isCorrect ? 'ring-2 ring-[var(--status-success)]/30' : '',
+                    ].join(' ')}
                   >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                )}
-              </div>
-            ))}
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <input
+                          value={opt.optionKey}
+                          onChange={(e) =>
+                            setOptions((prev) =>
+                              prev.map((o, i) =>
+                                i === idx
+                                  ? { ...o, optionKey: e.target.value.toUpperCase() }
+                                  : o,
+                              ),
+                            )
+                          }
+                          maxLength={4}
+                          style={{ backgroundColor: pal.badgeBg }}
+                          className="h-7 w-9 rounded-[6px] text-center text-xs font-extrabold text-white"
+                        />
+                        <span className="text-[11px] font-semibold text-[var(--text-secondary)]">
+                          {opt.isCorrect ? 'คำตอบที่ถูกต้อง' : `ตัวเลือก ${opt.optionKey}`}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => setCorrectKey(idx)}
+                          aria-label={`Mark option ${opt.optionKey} as correct`}
+                          className={[
+                            'flex h-7 w-7 items-center justify-center rounded-full border-2 transition-colors cursor-pointer',
+                            opt.isCorrect
+                              ? 'border-[var(--status-success)] bg-[var(--status-success)] text-white'
+                              : 'border-[var(--border-strong)] bg-[var(--bg-surface)] text-transparent hover:border-[var(--status-success)]',
+                          ].join(' ')}
+                        >
+                          <Check className="h-4 w-4 stroke-[3]" />
+                        </button>
+                        {options.length > 2 && (
+                          <button
+                            type="button"
+                            onClick={() => removeOption(idx)}
+                            className="p-1 text-[var(--text-secondary)] hover:text-[var(--status-danger)] cursor-pointer"
+                            aria-label="Remove option"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    <input
+                      required
+                      value={opt.optionText}
+                      onChange={(e) =>
+                        setOptions((prev) =>
+                          prev.map((o, i) =>
+                            i === idx ? { ...o, optionText: e.target.value } : o,
+                          ),
+                        )
+                      }
+                      placeholder={`พิมพ์คำตอบข้อ ${opt.optionKey} (รองรับ $LaTeX$)...`}
+                      className="w-full min-h-10 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-primary)]"
+                    />
+                    {opt.optionText.includes('$') && (
+                      <div className="rounded-[6px] bg-[var(--bg-surface)]/80 px-2.5 py-1 text-xs">
+                        <MathContentRenderer content={opt.optionText} />
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           </div>
         ) : (
           <div className="space-y-1.5">

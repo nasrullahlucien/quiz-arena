@@ -12,6 +12,7 @@ import {
   Smartphone,
   Search,
   FileSpreadsheet,
+  Check,
 } from 'lucide-react';
 import type { MobileOptionDisplayMode, RoundFormat } from '@quiz-arena/shared';
 import {
@@ -1275,38 +1276,62 @@ function WizardInner() {
           {quickType === 'MULTIPLE_CHOICE' ? (
             <div className="space-y-2">
               <div className="font-semibold text-[var(--text-secondary)]">
-                ตัวเลือก (ติ๊กวงกลมหน้าข้อที่เป็นคำตอบที่ถูกต้อง) *
+                การ์ดตัวเลือก A / B / C / D (กดวงกลม ✓ เพื่อเลือกข้อที่ถูกต้อง) *
               </div>
-              {quickOpts.map((opt, idx) => (
-                <div key={opt.optionKey} className="flex items-center gap-2">
-                  <input
-                    type="radio"
-                    name="quickCorrect"
-                    checked={opt.isCorrect}
-                    onChange={() =>
-                      setQuickOpts((prev) =>
-                        prev.map((o, i) => ({ ...o, isCorrect: i === idx })),
-                      )
-                    }
-                    className="h-4 w-4 accent-[var(--status-success)] cursor-pointer"
-                    aria-label={`Mark ${opt.optionKey} correct`}
-                  />
-                  <span className="w-5 text-center font-bold">{opt.optionKey}</span>
-                  <input
-                    required
-                    value={opt.optionText}
-                    onChange={(e) =>
-                      setQuickOpts((prev) =>
-                        prev.map((o, i) =>
-                          i === idx ? { ...o, optionText: e.target.value } : o,
-                        ),
-                      )
-                    }
-                    placeholder={`ข้อความตัวเลือก ${opt.optionKey}`}
-                    className="qa-control flex-1 min-h-9 rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-2.5 text-sm"
-                  />
-                </div>
-              ))}
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {quickOpts.map((opt, idx) => {
+                  const colors = ['#3985E8', '#20C997', '#D99B16', '#8B7CF6'];
+                  const accent = colors[idx % colors.length];
+                  return (
+                    <div
+                      key={opt.optionKey}
+                      style={{
+                        borderColor: opt.isCorrect ? 'var(--status-success)' : accent,
+                      }}
+                      className="rounded-[10px] border-2 bg-[var(--bg-canvas)] p-2.5 space-y-2"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span
+                          style={{ backgroundColor: accent }}
+                          className="inline-flex h-6 w-7 items-center justify-center rounded-[6px] text-xs font-extrabold text-white"
+                        >
+                          {opt.optionKey}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setQuickOpts((prev) =>
+                              prev.map((o, i) => ({ ...o, isCorrect: i === idx })),
+                            )
+                          }
+                          aria-label={`Mark ${opt.optionKey} correct`}
+                          className={[
+                            'flex h-6 w-6 items-center justify-center rounded-full border-2 cursor-pointer transition-colors',
+                            opt.isCorrect
+                              ? 'border-[var(--status-success)] bg-[var(--status-success)] text-white'
+                              : 'border-[var(--border-strong)] bg-[var(--bg-surface)] text-transparent hover:border-[var(--status-success)]',
+                          ].join(' ')}
+                        >
+                          <Check className="h-3.5 w-3.5 stroke-[3]" />
+                        </button>
+                      </div>
+                      <input
+                        required
+                        value={opt.optionText}
+                        onChange={(e) =>
+                          setQuickOpts((prev) =>
+                            prev.map((o, i) =>
+                              i === idx ? { ...o, optionText: e.target.value } : o,
+                            ),
+                          )
+                        }
+                        placeholder={`คำตอบข้อ ${opt.optionKey}...`}
+                        className="qa-control w-full min-h-9 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-sm"
+                      />
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           ) : (
             <div className="space-y-1">
