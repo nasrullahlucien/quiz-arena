@@ -421,6 +421,100 @@ export async function registerAdminRoutes(app: FastifyInstance) {
     return { question: existing };
   });
 
+  // Bulk CSV/Spreadsheet Question Import (Kahoot/Wayground style — up to 200 questions per batch)
+  app.post('/api/questions/import', { preHandler: adminOnly }, async (request, reply) => {
+    const body = request.body as { questions?: unknown[] } | null;
+    if (!body || !Array.isArray(body.questions) || body.questions.length === 0) {
+      return reply.code(400).send({
+        error: 'VALIDATION_ERROR',
+        message: 'At least 1 question is required to import',
+      });
+    }
+    if (body.questions.length > 200) {
+      return reply.code(400).send({
+        error: 'BATCH_TOO_LARGE',
+        message: 'Maximum 200 questions per import batch',
+      });
+    }
+
+    const user = request.staffUser!;
+    const now = new Date().toISOString();
+    const created: QuestionBankRecord[] = [];
+    const errors: Array<{ row: number; message: string }> = [];
+
+    body.questions.forEach((rawItem, idx) => {
+      const parsed = createQuestionSchema.safeParse(rawItem);
+      if (!parsed.success) {
+        const firstIssue = parsed.error.issues[0];
+        errors.push({
+          row: idx + 1,
+          message: firstIssue
+            ? `${firstIssue.path.join('.') || 'row'}: ${firstIssue.message}`
+            : 'Invalid question format',
+        });
+        return;
+      }
+
+      const d = parsed.data;
+      const record: QuestionBankRecord = {
+        id: crypto.randomUUID(),
+        subjectId: d.subjectId,
+        difficulty: d.difficulty,
+        questionType: d.questionType,
+        promptText: d.promptText,
+        mediaUrl: d.mediaUrl || null,
+        explanation: d.explanation ?? '',
+        referenceAnswerText: d.referenceAnswerText ?? '',
+        tags: d.tags ?? [],
+        isArchived: false,
+        options:
+          d.questionType === 'MULTIPLE_CHOICE'
+            ? d.options.map((o, oIdx) => ({
+                id: crypto.randomUUID(),
+                optionKey: o.optionKey.toUpperCase(),
+                optionText: o.optionText,
+                mediaUrl: o.mediaUrl || null,
+                isCorrect: o.isCorrect,
+                orderIndex: oIdx,
+              }))
+            : [],
+        createdBy: user.sub,
+        createdAt: now,
+        updatedAt: now,
+      };
+      created.push(record);
+    });
+
+    if (created.length === 0) {
+      return reply.code(400).send({
+        error: 'NO_VALID_QUESTIONS',
+        message: 'No valid questions found in import batch',
+        rowErrors: errors,
+      });
+    }
+
+    // Prepend newest batch so they appear at top of Question Bank & Wizard
+    arenaStore.data.questions.unshift(...created);
+    arenaStore.appendAudit({
+      actorUserId: user.sub,
+      actorName: user.fullName,
+      actorRole: primaryRoleOf(user.roles),
+      action: 'QUESTIONS_BULK_IMPORTED',
+      entityType: 'question_bank',
+      afterState: {
+        importedCount: created.length,
+        skippedCount: errors.length,
+      },
+    });
+
+    return reply.code(201).send({
+      importedCount: created.length,
+      skippedCount: errors.length,
+      rowErrors: errors,
+      questions: created,
+    });
+  });
+
   app.post('/api/questions/bulk', { preHandler: adminOnly }, async (request, reply) => {
     const parsed = bulkQuestionActionSchema.safeParse(request.body);
     if (!parsed.success) {

@@ -11,6 +11,7 @@ import {
   Layers,
   Send,
   CheckCircle2,
+  FileSpreadsheet,
 } from 'lucide-react';
 import {
   Button,
@@ -20,6 +21,7 @@ import {
   SurfaceCard,
 } from '@quiz-arena/ui';
 import { AdminShell } from '@/components/admin/AdminShell';
+import { BulkImportQuestionsModal } from '@/components/admin/BulkImportQuestionsModal';
 import { apiFetch, ApiError } from '@/lib/api';
 
 interface Subject {
@@ -71,6 +73,7 @@ export default function QuestionBankPage() {
   const [targetRoundId, setTargetRoundId] = useState('');
   const [addToSetOpen, setAddToSetOpen] = useState(false);
   const [targetSetId, setTargetSetId] = useState('');
+  const [importOpen, setImportOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   const loadQuestions = useCallback(async () => {
@@ -161,7 +164,15 @@ export default function QuestionBankPage() {
     <AdminShell
       title="Question Bank"
       actions={
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="secondary"
+            size="sm"
+            leftIcon={<FileSpreadsheet className="h-4 w-4" />}
+            onClick={() => setImportOpen(true)}
+          >
+            Import Excel / CSV
+          </Button>
           <Link href="/admin/question-sets">
             <Button variant="secondary" size="sm" leftIcon={<Layers className="h-4 w-4" />}>
               Question Sets
@@ -489,6 +500,16 @@ export default function QuestionBankPage() {
           </Button>
         </div>
       </DrawerDialog>
+
+      <BulkImportQuestionsModal
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        subjects={subjects}
+        onImported={(imported) => {
+          setToast(`นำเข้าข้อสอบสำเร็จ ${imported.length} ข้อลงคลังข้อสอบแล้ว`);
+          void loadQuestions();
+        }}
+      />
     </AdminShell>
   );
 }

@@ -11,6 +11,7 @@ import {
   ArrowRight,
   Smartphone,
   Search,
+  FileSpreadsheet,
 } from 'lucide-react';
 import type { MobileOptionDisplayMode, RoundFormat } from '@quiz-arena/shared';
 import {
@@ -22,6 +23,7 @@ import {
   SurfaceCard,
 } from '@quiz-arena/ui';
 import { AdminShell } from '@/components/admin/AdminShell';
+import { BulkImportQuestionsModal } from '@/components/admin/BulkImportQuestionsModal';
 import { apiFetch, ApiError } from '@/lib/api';
 import { SAMPLE_ROUND1_QUESTION } from '@/lib/preview-fixtures';
 
@@ -100,6 +102,7 @@ function WizardInner() {
   // Step 3 Search / Filter + Quick-Create Question Drawer
   const [qSearch, setQSearch] = useState('');
   const [qDiffFilter, setQDiffFilter] = useState<'ALL' | 'EASY' | 'MEDIUM' | 'HARD'>('ALL');
+  const [importOpen, setImportOpen] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
   const [quickSubjectId, setQuickSubjectId] = useState('');
   const [quickDifficulty, setQuickDifficulty] = useState<'EASY' | 'MEDIUM' | 'HARD'>('MEDIUM');
@@ -595,18 +598,28 @@ function WizardInner() {
                   ติ๊กเลือกจากคลังด้านล่าง, เลือกเป็นชุด, สุ่มอัตโนมัติ หรือกดปุ่ม <strong>+ สร้างข้อสอบใหม่</strong> เพื่อเพิ่มใส่รอบนี้ทันที
                 </p>
               </div>
-              <Button
-                variant="primary"
-                size="sm"
-                leftIcon={<Plus className="h-4 w-4" />}
-                onClick={() => {
-                  if (!quickSubjectId && subjects[0]) setQuickSubjectId(subjects[0].id);
-                  setQuickError(null);
-                  setQuickOpen(true);
-                }}
-              >
-                + สร้างข้อสอบใหม่ใส่รอบนี้ทันที
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  leftIcon={<FileSpreadsheet className="h-4 w-4" />}
+                  onClick={() => setImportOpen(true)}
+                >
+                  นำเข้า Excel / CSV
+                </Button>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  leftIcon={<Plus className="h-4 w-4" />}
+                  onClick={() => {
+                    if (!quickSubjectId && subjects[0]) setQuickSubjectId(subjects[0].id);
+                    setQuickError(null);
+                    setQuickOpen(true);
+                  }}
+                >
+                  + สร้างข้อสอบใหม่ใส่รอบนี้ทันที
+                </Button>
+              </div>
             </div>
 
             <div className="flex flex-wrap gap-1.5">
@@ -1328,6 +1341,21 @@ function WizardInner() {
           </Button>
         </form>
       </DrawerDialog>
+
+      <BulkImportQuestionsModal
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        subjects={subjects}
+        targetRoundTitle={activeRound?.title}
+        onImported={(imported) => {
+          setQuestions((prev) => [...imported, ...prev]);
+          updateRound(activeRoundIdx, {
+            manualQuestionIds: Array.from(
+              new Set([...imported.map((q) => q.id), ...activeRound.manualQuestionIds]),
+            ),
+          });
+        }}
+      />
     </AdminShell>
   );
 }
