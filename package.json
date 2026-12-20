@@ -1,0 +1,25 @@
+{
+  "name": "quiz-arena",
+  "version": "0.1.0",
+  "private": true,
+  "description": "QUIZ ARENA — Academic Competition Management & Real-time Quiz Platform",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace=@quiz-arena/web",
+    "dev:web": "npm run dev --workspace=@quiz-arena/web",
+    "dev:server": "npm run dev --workspace=@quiz-arena/server",
+    "build": "npm run build --workspace=@quiz-arena/shared && npm run build --workspace=@quiz-arena/server && npm run build --workspace=@quiz-arena/web",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "db:generate": "npm run db:generate --workspace=@quiz-arena/server",
+    "db:migrate": "npm run db:migrate --workspace=@quiz-arena/server",
+    "db:seed": "npm run db:seed --workspace=@quiz-arena/server",
+    "db:studio": "npm run db:studio --workspace=@quiz-arena/server"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": ">=10.0.0"
+  }
+}

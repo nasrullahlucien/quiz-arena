@@ -1,0 +1,31 @@
+{
+  "name": "@quiz-arena/web",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev -p 3000",
+    "build": "next build",
+    "start": "next start -p 3000",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@quiz-arena/shared": "0.1.0",
+    "@quiz-arena/ui": "0.1.0",
+    "katex": "^0.16.21",
+    "lucide-react": "^0.483.0",
+    "next": "^15.2.4",
+    "qrcode": "^1.5.4",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "socket.io-client": "^4.8.4"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.0.15",
+    "@types/node": "^22.13.10",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.0.10",
+    "@types/react-dom": "^19.0.4",
+    "tailwindcss": "^4.0.15",
+    "typescript": "^5.8.2"
+  }
+}

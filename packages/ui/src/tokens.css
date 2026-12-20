@@ -1,0 +1,136 @@
+/* QUIZ ARENA — BALANCED UI Design Tokens (Dark & Light Competition Modes) */
+:root {
+  color-scheme: light dark;
+
+  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+  }
+  &:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+  }
+
+  /* Core Surfaces */
+  --bg-canvas: light-dark(#f4f7fb, #0b1120);
+  --bg-surface: light-dark(#ffffff, #111c30);
+  --bg-surface-hover: light-dark(#f8fafd, #14223b);
+  --bg-elevated: light-dark(#edf2f9, #1b2940);
+  --bg-elevated-hover: light-dark(#e2eaf5, #243654);
+
+  /* Borders (meets >= 3:1 interactive boundary contrast on focus/strong) */
+  --border-subtle: light-dark(#d3ddea, #24344d);
+  --border-strong: light-dark(#9fb3cc, #3b5378);
+
+  /* Typography */
+  --text-primary: light-dark(#0f172a, #f8fafc);
+  --text-secondary: light-dark(#475569, #94a3b8);
+  --text-muted: light-dark(#64748b, #64748b);
+
+  /* Semantic Accents */
+  --accent-primary: light-dark(#256fd1, #3985e8);
+  --accent-primary-hover: light-dark(#1d5bb0, #2b74d6);
+  --accent-primary-text: light-dark(#1d5bb0, #7bb4ff);
+  --accent-primary-soft: light-dark(rgba(37, 111, 209, 0.12), rgba(57, 133, 232, 0.16));
+  --accent-primary-border: light-dark(rgba(37, 111, 209, 0.35), rgba(57, 133, 232, 0.4));
+
+  --accent-purple: light-dark(#6d5ce7, #8b7cf6);
+  --accent-purple-text: light-dark(#5b48d6, #b4a9fa);
+  --accent-purple-soft: light-dark(rgba(109, 92, 231, 0.12), rgba(139, 124, 246, 0.16));
+  --accent-purple-border: light-dark(rgba(109, 92, 231, 0.35), rgba(139, 124, 246, 0.4));
+
+  /* Semantic Status */
+  --status-success: light-dark(#0f9d75, #20c997);
+  --status-success-hover: light-dark(#0c8663, #1bb587);
+  --status-success-fg: light-dark(#ffffff, #052017);
+  --status-success-text: light-dark(#0a7a5a, #4ce4b6);
+  --status-success-soft: light-dark(rgba(15, 157, 117, 0.12), rgba(32, 201, 151, 0.15));
+  --status-success-border: light-dark(rgba(15, 157, 117, 0.38), rgba(32, 201, 151, 0.42));
+
+  --status-warning: light-dark(#d9930f, #f5b942);
+  --status-warning-hover: light-dark(#bf7f0b, #e5a932);
+  --status-warning-fg: light-dark(#1a1304, #1a1304);
+  --status-warning-text: light-dark(#9a6300, #f8ca6b);
+  --status-warning-soft: light-dark(rgba(217, 147, 15, 0.14), rgba(245, 185, 66, 0.15));
+  --status-warning-border: light-dark(rgba(217, 147, 15, 0.4), rgba(245, 185, 66, 0.42));
+
+  --status-danger: light-dark(#dc3b38, #ef5350);
+  --status-danger-hover: light-dark(#c12e2b, #dc423f);
+  --status-danger-text: light-dark(#b82825, #ff8582);
+  --status-danger-soft: light-dark(rgba(220, 59, 56, 0.11), rgba(239, 83, 80, 0.15));
+  --status-danger-border: light-dark(rgba(220, 59, 56, 0.38), rgba(239, 83, 80, 0.42));
+
+  /* Elevation & Radii */
+  --shadow-color: light-dark(rgba(15, 23, 42, 0.12), rgba(2, 6, 23, 0.48));
+  --shadow-floating: 0 8px 24px var(--shadow-color);
+  --backdrop-scrim: light-dark(rgba(15, 23, 42, 0.45), rgba(2, 6, 23, 0.72));
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-panel: 16px;
+}
+
+.qa-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Top-layer native dialog drawer styling */
+dialog.qa-drawer {
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  overflow: hidden;
+}
+
+dialog.qa-drawer::backdrop {
+  background: var(--backdrop-scrim);
+  backdrop-filter: blur(2px);
+}
+
+/* Reduced-motion opt-in for spinner & subtle transitions */
+.qa-spin {
+  display: inline-block;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .qa-spin {
+    animation: qa-rotate 0.85s linear infinite;
+  }
+}
+
+@keyframes qa-rotate {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* KaTeX readability & safe wrapping across both themes */
+.qa-math .katex {
+  font-size: 1.08em;
+  color: inherit;
+}
+
+.qa-math .katex-display {
+  margin: 0.5rem 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.25rem 0;
+}
+
+/* Forced Colors Mode accessibility fallback */
+@media (forced-colors: active) {
+  .qa-surface,
+  .qa-control {
+    border: 1px solid CanvasText;
+  }
+  .qa-focus:focus-visible {
+    outline: 2px solid Highlight;
+  }
+}

@@ -1,0 +1,701 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================================
+// ENUMS (Aligned 100% with docs/04-database-design.md Revision Round 3)
+// ============================================================================
+
+enum RoleCode {
+  SUPER_ADMIN
+  ADMIN
+  REFEREE
+}
+
+enum EventStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+enum CompetitionStatus {
+  DRAFT
+  READY
+  LIVE
+  PAUSED
+  FINISHED
+}
+
+enum HostDisconnectPolicy {
+  AUTO_PAUSE
+  NOTIFY_ONLY
+}
+
+enum RoundFormat {
+  SIMULTANEOUS_QUIZ
+  BUZZER_BATTLE
+}
+
+enum MobileOptionDisplayMode {
+  LETTER_ONLY
+  LETTER_AND_TEXT
+}
+
+enum RoundStatus {
+  PENDING
+  ACTIVE
+  COMPLETED
+}
+
+enum QuestionDifficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+enum QuestionType {
+  MULTIPLE_CHOICE
+  SHORT_ANSWER
+}
+
+enum QuestionSelectionMode {
+  MANUAL
+  SET
+  RANDOM
+}
+
+enum CompetitionQuestionStatus {
+  PENDING
+  DISPLAYED
+  ACTIVE
+  REVEALED
+  COMPLETED
+}
+
+enum TeamStatus {
+  REGISTERED
+  ACTIVE
+  DISQUALIFIED
+}
+
+enum LivePhase {
+  WAITING
+  ROUND_INTRO
+  QUESTION_DISPLAYED
+  TIMER_RUNNING
+  TIMER_FINISHED
+  BUZZER_OPEN
+  BUZZER_WINNER
+  BUZZER_CLOSED
+  ANSWER_REVEALED
+  LEADERBOARD
+  FINISHED
+}
+
+enum PlayerAnswerStatus {
+  SUBMITTED
+  UNANSWERED
+}
+
+enum BuzzerCycleStatus {
+  OPEN
+  WON
+  JUDGED_CORRECT
+  JUDGED_INCORRECT
+  CLOSED
+}
+
+enum BuzzerJudgmentResult {
+  CORRECT
+  INCORRECT
+}
+
+enum BuzzerAttemptOutcome {
+  WINNER
+  LATE
+  REJECTED_ELIMINATED
+  REJECTED_LOCKED
+  REJECTED_CLOSED
+}
+
+enum ScoreEntryType {
+  AUTO_CORRECT
+  AUTO_WRONG
+  AUTO_UNANSWERED
+  BONUS
+  MANUAL_ADJUSTMENT
+}
+
+enum AntiCheatEventType {
+  TAB_HIDDEN
+  PAGE_HIDE
+  WINDOW_BLUR
+}
+
+enum AntiCheatAction {
+  LOG_ONLY
+  WARNING_SENT
+  TEAM_LOCKED
+}
+
+enum ConnectivityActorType {
+  PLAYER_TEAM
+  HOST_DISPLAY
+  REFEREE
+}
+
+enum ConnectivityEventType {
+  SOCKET_DISCONNECTED
+  SOCKET_RECONNECTED
+  HOST_DISCONNECTED
+  HOST_RECONNECTED
+  HEARTBEAT_TIMEOUT
+}
+
+enum SessionEventType {
+  SESSION_CREATED
+  SESSION_RESUMED
+  DUPLICATE_SESSION_ATTEMPT
+  SESSION_REVOKED
+  DEVICE_SWITCHED
+}
+
+// ============================================================================
+// 2.1 AUTHENTICATION & RBAC
+// ============================================================================
+
+model User {
+  id           String    @id @default(uuid()) @db.Uuid
+  email        String    @unique
+  passwordHash String    @map("password_hash")
+  fullName     String    @map("full_name")
+  isActive     Boolean   @default(true) @map("is_active")
+  lastLoginAt  DateTime? @map("last_login_at") @db.Timestamptz
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  userRoles               UserRole[]
+  assignedReferees        CompetitionReferee[] @relation("RefereeUser")
+  refereeAssignmentsMade  CompetitionReferee[] @relation("RefereeAssigner")
+  createdEvents           Event[]
+  createdCompetitions     Competition[]
+  createdQuestions        QuestionBank[]
+  createdQuestionSets     QuestionSet[]
+  openedBuzzerCycles      BuzzerCycle[]        @relation("BuzzerOpener")
+  judgedBuzzerCycles      BuzzerCycle[]        @relation("BuzzerJudge")
+  createdScoreEntries     ScoreLedger[]
+  auditLogs               AuditLog[]
+  connectivityEvents      ConnectivityEvent[]
+  handledSessionEvents    SessionEvent[]
+
+  @@map("users")
+}
+
+model Role {
+  id          String   @id @default(uuid()) @db.Uuid
+  code        RoleCode @unique
+  name        String
+  description String?
+
+  userRoles       UserRole[]
+  rolePermissions RolePermission[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id          String  @id @default(uuid()) @db.Uuid
+  code        String  @unique
+  module      String
+  description String?
+
+  rolePermissions RolePermission[]
+
+  @@map("permissions")
+}
+
+model UserRole {
+  userId String @map("user_id") @db.Uuid
+  roleId String @map("role_id") @db.Uuid
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+  @@map("user_roles")
+}
+
+model RolePermission {
+  roleId       String @map("role_id") @db.Uuid
+  permissionId String @map("permission_id") @db.Uuid
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model CompetitionReferee {
+  id             String   @id @default(uuid()) @db.Uuid
+  competitionId  String   @map("competition_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  canAdjustScore Boolean  @default(false) @map("can_adjust_score")
+  canUnlockTeam  Boolean  @default(true) @map("can_unlock_team")
+  assignedBy     String   @map("assigned_by") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  competition Competition @relation(fields: [competitionId], references: [id], onDelete: Cascade)
+  user        User        @relation("RefereeUser", fields: [userId], references: [id], onDelete: Cascade)
+  assigner    User        @relation("RefereeAssigner", fields: [assignedBy], references: [id])
+
+  @@unique([competitionId, userId])
+  @@map("competition_referees")
+}
+
+// ============================================================================
+// 2.2 EVENTS, COMPETITIONS & FLEXIBLE ROUNDS
+// ============================================================================
+
+model Event {
+  id          String      @id @default(uuid()) @db.Uuid
+  title       String
+  description String?
+  organizer   String?
+  startDate   DateTime?   @map("start_date") @db.Timestamptz
+  endDate     DateTime?   @map("end_date") @db.Timestamptz
+  status      EventStatus @default(DRAFT)
+  createdBy   String      @map("created_by") @db.Uuid
+  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime    @updatedAt @map("updated_at") @db.Timestamptz
+
+  creator      User          @relation(fields: [createdBy], references: [id])
+  competitions Competition[]
+
+  @@map("events")
+}
+
+model Competition {
+  id                   String               @id @default(uuid()) @db.Uuid
+  eventId              String               @map("event_id") @db.Uuid
+  title                String
+  code                 String               @unique @db.VarChar(12)
+  status               CompetitionStatus    @default(DRAFT)
+  rankingConfig        Json                 @default("{}") @map("ranking_config")
+  antiCheatConfig      Json                 @default("{}") @map("anti_cheat_config")
+  hostDisconnectPolicy HostDisconnectPolicy @default(AUTO_PAUSE) @map("host_disconnect_policy")
+  startedAt            DateTime?            @map("started_at") @db.Timestamptz
+  finishedAt           DateTime?            @map("finished_at") @db.Timestamptz
+  createdBy            String               @map("created_by") @db.Uuid
+  createdAt            DateTime             @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt            DateTime             @updatedAt @map("updated_at") @db.Timestamptz
+
+  event              Event                  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  creator            User                   @relation(fields: [createdBy], references: [id])
+  referees           CompetitionReferee[]
+  rounds             CompetitionRound[]
+  teams              CompetitionTeam[]
+  liveState          CompetitionLiveState?
+  scoreLedger        ScoreLedger[]
+  antiCheatEvents    AntiCheatEvent[]
+  connectivityEvents ConnectivityEvent[]
+  sessionEvents      SessionEvent[]
+  auditLogs          AuditLog[]
+
+  @@map("competitions")
+}
+
+model CompetitionRound {
+  id                      String                  @id @default(uuid()) @db.Uuid
+  competitionId           String                  @map("competition_id") @db.Uuid
+  orderIndex              Int                     @map("order_index")
+  title                   String
+  format                  RoundFormat
+  mobileOptionDisplayMode MobileOptionDisplayMode @default(LETTER_ONLY) @map("mobile_option_display_mode")
+  defaultTimeLimitSec     Int                     @default(30) @map("default_time_limit_sec")
+  usePerQuestionTimer     Boolean                 @default(false) @map("use_per_question_timer")
+  defaultCorrectPoints    Decimal                 @default(10) @map("default_correct_points") @db.Decimal(8, 2)
+  defaultWrongPoints      Decimal                 @default(0) @map("default_wrong_points") @db.Decimal(8, 2)
+  defaultUnansweredPoints Decimal                 @default(0) @map("default_unanswered_points") @db.Decimal(8, 2)
+  defaultBonusPoints      Decimal                 @default(0) @map("default_bonus_points") @db.Decimal(8, 2)
+  formatConfig            Json                    @default("{}") @map("format_config")
+  status                  RoundStatus             @default(PENDING)
+
+  competition Competition           @relation(fields: [competitionId], references: [id], onDelete: Cascade)
+  questions   CompetitionQuestion[]
+  scoreLedger ScoreLedger[]
+
+  @@unique([competitionId, orderIndex])
+  @@map("competition_rounds")
+}
+
+// ============================================================================
+// 2.3 QUESTION BANK, QUESTION SETS & IMMUTABLE SNAPSHOTS
+// ============================================================================
+
+model Subject {
+  id       String  @id @default(uuid()) @db.Uuid
+  name     String  @unique
+  code     String?
+  colorTag String? @map("color_tag")
+
+  questions    QuestionBank[]
+  questionSets QuestionSet[]
+
+  @@map("subjects")
+}
+
+model QuestionBank {
+  id                  String             @id @default(uuid()) @db.Uuid
+  subjectId           String             @map("subject_id") @db.Uuid
+  difficulty          QuestionDifficulty @default(MEDIUM)
+  questionType        QuestionType       @default(MULTIPLE_CHOICE) @map("question_type")
+  promptText          String             @map("prompt_text")
+  mediaUrl            String?            @map("media_url")
+  explanation         String?
+  referenceAnswerText String?            @map("reference_answer_text")
+  tags                String[]           @default([])
+  isArchived          Boolean            @default(false) @map("is_archived")
+  createdBy           String             @map("created_by") @db.Uuid
+  createdAt           DateTime           @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt           DateTime           @updatedAt @map("updated_at") @db.Timestamptz
+
+  subject              Subject               @relation(fields: [subjectId], references: [id])
+  creator              User                  @relation(fields: [createdBy], references: [id])
+  options              QuestionBankOption[]
+  setItems             QuestionSetItem[]
+  competitionSnapshots CompetitionQuestion[]
+
+  @@map("question_bank")
+}
+
+model QuestionBankOption {
+  id         String  @id @default(uuid()) @db.Uuid
+  questionId String  @map("question_id") @db.Uuid
+  optionKey  String  @map("option_key") @db.VarChar(4)
+  optionText String  @map("option_text")
+  mediaUrl   String? @map("media_url")
+  isCorrect  Boolean @default(false) @map("is_correct")
+  orderIndex Int     @map("order_index")
+
+  question QuestionBank @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([questionId, optionKey])
+  @@map("question_bank_options")
+}
+
+model QuestionSet {
+  id          String   @id @default(uuid()) @db.Uuid
+  title       String
+  description String?
+  subjectId   String?  @map("subject_id") @db.Uuid
+  createdBy   String   @map("created_by") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  subject Subject?          @relation(fields: [subjectId], references: [id])
+  creator User              @relation(fields: [createdBy], references: [id])
+  items   QuestionSetItem[]
+
+  @@map("question_sets")
+}
+
+model QuestionSetItem {
+  questionSetId String @map("question_set_id") @db.Uuid
+  questionId    String @map("question_id") @db.Uuid
+  orderIndex    Int    @map("order_index")
+
+  questionSet QuestionSet  @relation(fields: [questionSetId], references: [id], onDelete: Cascade)
+  question    QuestionBank @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@id([questionSetId, questionId])
+  @@map("question_set_items")
+}
+
+model CompetitionQuestion {
+  id                        String                    @id @default(uuid()) @db.Uuid
+  roundId                   String                    @map("round_id") @db.Uuid
+  sourceQuestionId          String?                   @map("source_question_id") @db.Uuid
+  orderIndex                Int                       @map("order_index")
+  selectionMode             QuestionSelectionMode     @default(MANUAL) @map("selection_mode")
+  snapshotPrompt            String                    @map("snapshot_prompt")
+  snapshotMediaUrl          String?                   @map("snapshot_media_url")
+  snapshotQuestionType      QuestionType              @map("snapshot_question_type")
+  snapshotOptions           Json                      @default("[]") @map("snapshot_options")
+  snapshotCorrectKey        String?                   @map("snapshot_correct_key") @db.VarChar(4)
+  snapshotReferenceAnswer   String?                   @map("snapshot_reference_answer")
+  snapshotExplanation       String?                   @map("snapshot_explanation")
+  timeLimitSecOverride      Int?                      @map("time_limit_sec_override")
+  correctPointsOverride     Decimal?                  @map("correct_points_override") @db.Decimal(8, 2)
+  wrongPointsOverride       Decimal?                  @map("wrong_points_override") @db.Decimal(8, 2)
+  unansweredPointsOverride  Decimal?                  @map("unanswered_points_override") @db.Decimal(8, 2)
+  bonusPointsOverride       Decimal?                  @map("bonus_points_override") @db.Decimal(8, 2)
+  status                    CompetitionQuestionStatus @default(PENDING)
+
+  round          CompetitionRound @relation(fields: [roundId], references: [id], onDelete: Cascade)
+  sourceQuestion QuestionBank?    @relation(fields: [sourceQuestionId], references: [id], onDelete: SetNull)
+  playerAnswers  PlayerAnswer[]
+  buzzerCycles   BuzzerCycle[]
+  scoreLedger    ScoreLedger[]
+
+  @@unique([roundId, orderIndex])
+  @@map("competition_questions")
+}
+
+// ============================================================================
+// 2.4 TEAMS, SESSIONS & LIVE STATE HYDRATION
+// ============================================================================
+
+model CompetitionTeam {
+  id               String     @id @default(uuid()) @db.Uuid
+  competitionId    String     @map("competition_id") @db.Uuid
+  teamCode         String     @map("team_code") @db.VarChar(16)
+  teamName         String     @map("team_name")
+  institution      String?
+  joinPinHash      String?    @map("join_pin_hash")
+  isLocked         Boolean    @default(false) @map("is_locked")
+  lockedAt         DateTime?  @map("locked_at") @db.Timestamptz
+  lockedReason     String?    @map("locked_reason")
+  violationCount   Int        @default(0) @map("violation_count")
+  cachedTotalScore Decimal    @default(0) @map("cached_total_score") @db.Decimal(10, 2)
+  status           TeamStatus @default(REGISTERED)
+
+  competition        Competition         @relation(fields: [competitionId], references: [id], onDelete: Cascade)
+  sessions           TeamSession[]
+  playerAnswers      PlayerAnswer[]
+  wonBuzzerCycles    BuzzerCycle[]       @relation("BuzzerWinner")
+  buzzerAttempts     BuzzerAttempt[]
+  scoreLedger        ScoreLedger[]
+  antiCheatEvents    AntiCheatEvent[]
+  connectivityEvents ConnectivityEvent[]
+  sessionEvents      SessionEvent[]
+
+  @@unique([competitionId, teamCode])
+  @@map("competition_teams")
+}
+
+model TeamSession {
+  id                String    @id @default(uuid()) @db.Uuid
+  teamId            String    @map("team_id") @db.Uuid
+  sessionTokenHash  String    @unique @map("session_token_hash")
+  deviceFingerprint String?   @map("device_fingerprint")
+  userAgent         String?   @map("user_agent")
+  socketId          String?   @map("socket_id")
+  isActive          Boolean   @default(true) @map("is_active")
+  connectedAt       DateTime  @default(now()) @map("connected_at") @db.Timestamptz
+  lastSeenAt        DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz
+  disconnectedAt    DateTime? @map("disconnected_at") @db.Timestamptz
+
+  team               CompetitionTeam     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  antiCheatEvents    AntiCheatEvent[]
+  connectivityEvents ConnectivityEvent[]
+  sessionEvents      SessionEvent[]
+
+  @@index([teamId, isActive])
+  @@map("team_sessions")
+}
+
+model CompetitionLiveState {
+  competitionId                 String                   @id @map("competition_id") @db.Uuid
+  currentRoundId                String?                  @map("current_round_id") @db.Uuid
+  currentQuestionId             String?                  @map("current_question_id") @db.Uuid
+  currentBuzzerCycleId          String?                  @map("current_buzzer_cycle_id") @db.Uuid
+  activeMobileOptionDisplayMode MobileOptionDisplayMode? @map("active_mobile_option_display_mode")
+  phase                         LivePhase                @default(WAITING)
+  isPaused                      Boolean                  @default(false) @map("is_paused")
+  pausedAt                      DateTime?                @map("paused_at") @db.Timestamptz
+  pauseReason                   String?                  @map("pause_reason")
+  timerStartedAt                DateTime?                @map("timer_started_at") @db.Timestamptz
+  timerEndsAt                   DateTime?                @map("timer_ends_at") @db.Timestamptz
+  timerRemainingMs              Int?                     @map("timer_remaining_ms")
+  eliminatedTeamIds             String[]                 @default([]) @map("eliminated_team_ids") @db.Uuid
+  stateVersion                  BigInt                   @default(1) @map("state_version")
+  updatedAt                     DateTime                 @updatedAt @map("updated_at") @db.Timestamptz
+
+  competition Competition @relation(fields: [competitionId], references: [id], onDelete: Cascade)
+
+  @@map("competition_live_states")
+}
+
+// ============================================================================
+// 2.5 ROUND 1 (SIMULTANEOUS) & ROUND 2 (BUZZER BATTLE - VERBAL ONLY)
+// ============================================================================
+
+model PlayerAnswer {
+  id                    String             @id @default(uuid()) @db.Uuid
+  competitionQuestionId String             @map("competition_question_id") @db.Uuid
+  teamId                String             @map("team_id") @db.Uuid
+  selectedOptionKey     String?            @map("selected_option_key") @db.VarChar(4)
+  status                PlayerAnswerStatus @default(SUBMITTED)
+  isCorrect             Boolean?           @map("is_correct")
+  serverReceivedAt      DateTime           @default(now()) @map("server_received_at") @db.Timestamptz
+  responseTimeMs        Int?               @map("response_time_ms")
+  clientRequestId       String             @map("client_request_id") @db.Uuid
+  pointsAwarded         Decimal?           @map("points_awarded") @db.Decimal(8, 2)
+
+  question CompetitionQuestion @relation(fields: [competitionQuestionId], references: [id], onDelete: Cascade)
+  team     CompetitionTeam     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@unique([competitionQuestionId, teamId])
+  @@map("player_answers")
+}
+
+model BuzzerCycle {
+  id                     String                @id @default(uuid()) @db.Uuid
+  competitionQuestionId  String                @map("competition_question_id") @db.Uuid
+  cycleNumber            Int                   @map("cycle_number")
+  status                 BuzzerCycleStatus     @default(OPEN)
+  openedBy               String                @map("opened_by") @db.Uuid
+  openedAt               DateTime              @default(now()) @map("opened_at") @db.Timestamptz
+  closedAt               DateTime?             @map("closed_at") @db.Timestamptz
+  winnerTeamId           String?               @map("winner_team_id") @db.Uuid
+  wonAt                  DateTime?             @map("won_at") @db.Timestamptz
+  judgmentResult         BuzzerJudgmentResult? @map("judgment_result")
+  judgmentReason         String?               @map("judgment_reason")
+  judgmentIdempotencyKey String?               @unique @map("judgment_idempotency_key") @db.Uuid
+  pointsAwarded          Decimal?              @map("points_awarded") @db.Decimal(8, 2)
+  judgedBy               String?               @map("judged_by") @db.Uuid
+  judgedAt               DateTime?             @map("judged_at") @db.Timestamptz
+
+  question    CompetitionQuestion @relation(fields: [competitionQuestionId], references: [id], onDelete: Cascade)
+  opener      User                @relation("BuzzerOpener", fields: [openedBy], references: [id])
+  winnerTeam  CompetitionTeam?    @relation("BuzzerWinner", fields: [winnerTeamId], references: [id])
+  judge       User?               @relation("BuzzerJudge", fields: [judgedBy], references: [id])
+  attempts    BuzzerAttempt[]
+  scoreLedger ScoreLedger?
+
+  @@unique([competitionQuestionId, cycleNumber])
+  @@map("buzzer_cycles")
+}
+
+model BuzzerAttempt {
+  id               String               @id @default(uuid()) @db.Uuid
+  buzzerCycleId    String               @map("buzzer_cycle_id") @db.Uuid
+  teamId           String               @map("team_id") @db.Uuid
+  serverReceivedAt DateTime             @default(now()) @map("server_received_at") @db.Timestamptz
+  reactionTimeMs   Int                  @map("reaction_time_ms")
+  outcome          BuzzerAttemptOutcome
+
+  cycle BuzzerCycle     @relation(fields: [buzzerCycleId], references: [id], onDelete: Cascade)
+  team  CompetitionTeam @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@index([buzzerCycleId, serverReceivedAt])
+  @@map("buzzer_attempts")
+}
+
+// ============================================================================
+// 2.6 SCORE LEDGER, EVENT LOGS (3 TABLES) & AUDIT LOGS (APPEND-ONLY)
+// ============================================================================
+
+model ScoreLedger {
+  id                    String         @id @default(uuid()) @db.Uuid
+  competitionId         String         @map("competition_id") @db.Uuid
+  roundId               String?        @map("round_id") @db.Uuid
+  competitionQuestionId String?        @map("competition_question_id") @db.Uuid
+  buzzerCycleId         String?        @unique @map("buzzer_cycle_id") @db.Uuid
+  teamId                String         @map("team_id") @db.Uuid
+  entryType             ScoreEntryType @map("entry_type")
+  deltaPoints           Decimal        @map("delta_points") @db.Decimal(8, 2)
+  balanceAfter          Decimal        @map("balance_after") @db.Decimal(10, 2)
+  reason                String?
+  createdBy             String?        @map("created_by") @db.Uuid
+  createdAt             DateTime       @default(now()) @map("created_at") @db.Timestamptz
+
+  competition Competition          @relation(fields: [competitionId], references: [id], onDelete: Cascade)
+  round       CompetitionRound?    @relation(fields: [roundId], references: [id], onDelete: SetNull)
+  question    CompetitionQuestion? @relation(fields: [competitionQuestionId], references: [id], onDelete: SetNull)
+  buzzerCycle BuzzerCycle?         @relation(fields: [buzzerCycleId], references: [id], onDelete: SetNull)
+  team        CompetitionTeam      @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  creator     User?                @relation(fields: [createdBy], references: [id])
+
+  @@index([competitionId, teamId, createdAt])
+  @@index([competitionId, roundId, teamId])
+  @@map("score_ledger")
+}
+
+model AntiCheatEvent {
+  id                String             @id @default(uuid()) @db.Uuid
+  competitionId     String             @map("competition_id") @db.Uuid
+  teamId            String             @map("team_id") @db.Uuid
+  sessionId         String?            @map("session_id") @db.Uuid
+  eventType         AntiCheatEventType @map("event_type")
+  strikeNumberAfter Int                @map("strike_number_after")
+  actionTaken       AntiCheatAction    @map("action_taken")
+  metadata          Json               @default("{}")
+  occurredAt        DateTime           @default(now()) @map("occurred_at") @db.Timestamptz
+
+  competition Competition     @relation(fields: [competitionId], references: [id], onDelete: Cascade)
+  team        CompetitionTeam @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  session     TeamSession?    @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+
+  @@index([competitionId, occurredAt(sort: Desc)])
+  @@map("anti_cheat_events")
+}
+
+model ConnectivityEvent {
+  id                   String                @id @default(uuid()) @db.Uuid
+  competitionId        String                @map("competition_id") @db.Uuid
+  actorType            ConnectivityActorType @map("actor_type")
+  teamId               String?               @map("team_id") @db.Uuid
+  userId               String?               @map("user_id") @db.Uuid
+  sessionId            String?               @map("session_id") @db.Uuid
+  eventType            ConnectivityEventType @map("event_type")
+  disconnectDurationMs Int?                  @map("disconnect_duration_ms")
+  triggeredAutoPause   Boolean               @default(false) @map("triggered_auto_pause")
+  metadata             Json                  @default("{}")
+  occurredAt           DateTime              @default(now()) @map("occurred_at") @db.Timestamptz
+
+  competition Competition      @relation(fields: [competitionId], references: [id], onDelete: Cascade)
+  team        CompetitionTeam? @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  user        User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+  session     TeamSession?     @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+
+  @@index([competitionId, occurredAt(sort: Desc)])
+  @@map("connectivity_events")
+}
+
+model SessionEvent {
+  id                String           @id @default(uuid()) @db.Uuid
+  competitionId     String           @map("competition_id") @db.Uuid
+  teamId            String           @map("team_id") @db.Uuid
+  sessionId         String?          @map("session_id") @db.Uuid
+  eventType         SessionEventType @map("event_type")
+  deviceFingerprint String?          @map("device_fingerprint")
+  ipAddress         String?          @map("ip_address")
+  handledBy         String?          @map("handled_by") @db.Uuid
+  metadata          Json             @default("{}")
+  occurredAt        DateTime         @default(now()) @map("occurred_at") @db.Timestamptz
+
+  competition Competition     @relation(fields: [competitionId], references: [id], onDelete: Cascade)
+  team        CompetitionTeam @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  session     TeamSession?    @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+  handler     User?           @relation(fields: [handledBy], references: [id], onDelete: SetNull)
+
+  @@index([competitionId, occurredAt(sort: Desc)])
+  @@map("session_events")
+}
+
+model AuditLog {
+  id            String   @id @default(uuid()) @db.Uuid
+  competitionId String?  @map("competition_id") @db.Uuid
+  actorUserId   String   @map("actor_user_id") @db.Uuid
+  actorRole     String   @map("actor_role") @db.VarChar(32)
+  action        String   @db.VarChar(64)
+  entityType    String   @map("entity_type") @db.VarChar(64)
+  entityId      String?  @map("entity_id") @db.Uuid
+  reason        String?
+  beforeState   Json?    @map("before_state")
+  afterState    Json?    @map("after_state")
+  ipAddress     String?  @map("ip_address")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  competition Competition? @relation(fields: [competitionId], references: [id], onDelete: SetNull)
+  actor       User         @relation(fields: [actorUserId], references: [id])
+
+  @@index([competitionId, createdAt(sort: Desc)])
+  @@map("audit_logs")
+}

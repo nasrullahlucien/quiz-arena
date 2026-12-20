@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Build outputs
+.next/
+out/
+dist/
+build/
+*.tsbuildinfo
+
+# Env & Local Dev Store
+.env
+.env.local
+.env.*.local
+apps/server/.data/
+
+# OS & Logs
+.DS_Store
+*.log
+npm-debug.log*
