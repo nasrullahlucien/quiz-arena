@@ -7,6 +7,7 @@ import { registerAdminRoutes } from './api/admin-routes.js';
 import { registerPlayerRoutes } from './api/player-routes.js';
 import { registerLiveRoutes } from './api/live-routes.js';
 import { attachRealtimeGateway } from './realtime/socket.js';
+import { arenaStore } from './infrastructure/store/local-store.js';
 
 const PORT = Number(process.env.PORT ?? process.env.SERVER_PORT ?? 4000);
 const RAW_CORS_ORIGIN = process.env.CORS_ORIGIN ?? 'http://localhost:3000';
@@ -18,6 +19,7 @@ const corsOriginOption =
   ALLOWED_ORIGINS.length <= 1 ? (ALLOWED_ORIGINS[0] ?? 'http://localhost:3000') : ALLOWED_ORIGINS;
 
 async function bootstrap() {
+  await arenaStore.initPersistence();
   const app = Fastify({ logger: true, trustProxy: true });
 
   await app.register(cors, {
@@ -30,7 +32,7 @@ async function bootstrap() {
   app.get('/health', async () => ({
     status: 'ok',
     service: 'quiz-arena-server',
-    storageMode: process.env.DATABASE_URL ? 'postgresql-prisma' : 'local-file-store',
+    storageMode: arenaStore.storageMode,
     serverTimeMs: Date.now(),
   }));
 

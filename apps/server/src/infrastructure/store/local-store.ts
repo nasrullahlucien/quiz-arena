@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { PrismaClient } from '@prisma/client';
 import type { RoleCode } from '@quiz-arena/shared';
 import { hashPassword } from '../../auth/crypto.js';
 import type {
@@ -26,13 +27,8 @@ function createInitialSeed(): StoreDatabase {
   const subjChem = crypto.randomUUID();
   const subjBio = crypto.randomUUID();
   const subjCS = crypto.randomUUID();
-
-  const q1 = crypto.randomUUID();
-  const q2 = crypto.randomUUID();
-  const q3 = crypto.randomUUID();
-  const q4 = crypto.randomUUID();
-  const q5 = crypto.randomUUID();
-  const q6 = crypto.randomUUID();
+  const subjAstro = crypto.randomUUID();
+  const subjGen = crypto.randomUUID();
 
   const starterEventId = crypto.randomUUID();
 
@@ -78,6 +74,8 @@ function createInitialSeed(): StoreDatabase {
       { id: subjChem, name: 'Chemistry / เคมี', code: 'CHEM', colorTag: '#20C997' },
       { id: subjBio, name: 'Biology / ชีววิทยา', code: 'BIO', colorTag: '#F5B942' },
       { id: subjCS, name: 'Computer Science / วิทยาการคอมพิวเตอร์', code: 'CS', colorTag: '#EF5350' },
+      { id: subjAstro, name: 'Earth & Astronomy / โลก ดาราศาสตร์ และอวกาศ', code: 'ASTRO', colorTag: '#0EA5E9' },
+      { id: subjGen, name: 'General Academic / ความรู้ทั่วไป', code: 'GEN', colorTag: '#64748B' },
     ],
     events: [
       {
@@ -93,142 +91,8 @@ function createInitialSeed(): StoreDatabase {
         updatedAt: now,
       },
     ],
-    questions: [
-      {
-        id: q1,
-        subjectId: subjPhys,
-        difficulty: 'EASY',
-        questionType: 'MULTIPLE_CHOICE',
-        promptText:
-          'วัตถุมวล $m = 2\\text{ kg}$ เคลื่อนที่ด้วยความเร็ว $v = 5\\text{ m/s}$ พลังงานจลน์ $E_k = \\frac{1}{2}mv^2$ มีค่าเท่าใด?',
-        mediaUrl: null,
-        explanation: 'แทนค่า $E_k = \\frac{1}{2}(2)(5)^2 = 25\\text{ J}$',
-        referenceAnswerText: '',
-        tags: ['mechanics', 'energy'],
-        isArchived: false,
-        options: [
-          { id: crypto.randomUUID(), optionKey: 'A', optionText: '$10\\text{ J}$', mediaUrl: null, isCorrect: false, orderIndex: 0 },
-          { id: crypto.randomUUID(), optionKey: 'B', optionText: '$25\\text{ J}$', mediaUrl: null, isCorrect: true, orderIndex: 1 },
-          { id: crypto.randomUUID(), optionKey: 'C', optionText: '$50\\text{ J}$', mediaUrl: null, isCorrect: false, orderIndex: 2 },
-          { id: crypto.randomUUID(), optionKey: 'D', optionText: '$100\\text{ J}$', mediaUrl: null, isCorrect: false, orderIndex: 3 },
-        ],
-        createdBy: adminId,
-        createdAt: now,
-        updatedAt: now,
-      },
-      {
-        id: q2,
-        subjectId: subjMath,
-        difficulty: 'MEDIUM',
-        questionType: 'MULTIPLE_CHOICE',
-        promptText:
-          'ค่าของลิมิต $$\\lim_{x \\to 0} \\frac{\\sin(3x)}{x}$$ เท่ากับข้อใด?',
-        mediaUrl: null,
-        explanation: 'ใช้เอกลักษณ์ $\\lim_{u \\to 0} \\frac{\\sin u}{u} = 1$ จะได้คำตอบเท่ากับ $3$',
-        referenceAnswerText: '',
-        tags: ['calculus', 'limits'],
-        isArchived: false,
-        options: [
-          { id: crypto.randomUUID(), optionKey: 'A', optionText: '$0$', mediaUrl: null, isCorrect: false, orderIndex: 0 },
-          { id: crypto.randomUUID(), optionKey: 'B', optionText: '$1$', mediaUrl: null, isCorrect: false, orderIndex: 1 },
-          { id: crypto.randomUUID(), optionKey: 'C', optionText: '$3$', mediaUrl: null, isCorrect: true, orderIndex: 2 },
-          { id: crypto.randomUUID(), optionKey: 'D', optionText: '$\\infty$', mediaUrl: null, isCorrect: false, orderIndex: 3 },
-        ],
-        createdBy: adminId,
-        createdAt: now,
-        updatedAt: now,
-      },
-      {
-        id: q3,
-        subjectId: subjChem,
-        difficulty: 'EASY',
-        questionType: 'MULTIPLE_CHOICE',
-        promptText:
-          'สารละลายกรดแก่ $\\text{HCl}$ เข้มข้น $10^{-3}\\text{ M}$ ที่อุณหภูมิ $25^\\circ\\text{C}$ มีค่า $\\text{pH}$ เท่าใด?',
-        mediaUrl: null,
-        explanation: '$\\text{pH} = -\\log[\\text{H}^+] = -\\log(10^{-3}) = 3$',
-        referenceAnswerText: '',
-        tags: ['acid-base', 'pH'],
-        isArchived: false,
-        options: [
-          { id: crypto.randomUUID(), optionKey: 'A', optionText: '$2$', mediaUrl: null, isCorrect: false, orderIndex: 0 },
-          { id: crypto.randomUUID(), optionKey: 'B', optionText: '$3$', mediaUrl: null, isCorrect: true, orderIndex: 1 },
-          { id: crypto.randomUUID(), optionKey: 'C', optionText: '$11$', mediaUrl: null, isCorrect: false, orderIndex: 2 },
-          { id: crypto.randomUUID(), optionKey: 'D', optionText: '$14$', mediaUrl: null, isCorrect: false, orderIndex: 3 },
-        ],
-        createdBy: adminId,
-        createdAt: now,
-        updatedAt: now,
-      },
-      {
-        id: q4,
-        subjectId: subjCS,
-        difficulty: 'MEDIUM',
-        questionType: 'MULTIPLE_CHOICE',
-        promptText:
-          'ความซับซ้อนเชิงเวลา (Time Complexity) ในกรณีแย่ที่สุดของ Binary Search บนอาร์เรย์เรียงลำดับขนาด $n$ คือข้อใด?',
-        mediaUrl: null,
-        explanation: 'Binary Search แบ่งช่วงค้นหาลงครึ่งหนึ่งในแต่ละรอบ จึงใช้ $O(\\log n)$',
-        referenceAnswerText: '',
-        tags: ['algorithms', 'complexity'],
-        isArchived: false,
-        options: [
-          { id: crypto.randomUUID(), optionKey: 'A', optionText: '$O(1)$', mediaUrl: null, isCorrect: false, orderIndex: 0 },
-          { id: crypto.randomUUID(), optionKey: 'B', optionText: '$O(\\log n)$', mediaUrl: null, isCorrect: true, orderIndex: 1 },
-          { id: crypto.randomUUID(), optionKey: 'C', optionText: '$O(n)$', mediaUrl: null, isCorrect: false, orderIndex: 2 },
-          { id: crypto.randomUUID(), optionKey: 'D', optionText: '$O(n \\log n)$', mediaUrl: null, isCorrect: false, orderIndex: 3 },
-        ],
-        createdBy: adminId,
-        createdAt: now,
-        updatedAt: now,
-      },
-      {
-        id: q5,
-        subjectId: subjMath,
-        difficulty: 'HARD',
-        questionType: 'SHORT_ANSWER',
-        promptText:
-          'จงหาค่าของอินทิกรัลจำกัดเขต $$\\int_{0}^{2} (3x^2 + 2x)\\,dx$$',
-        mediaUrl: null,
-        explanation: '$[x^3 + x^2]_0^2 = (8 + 4) - 0 = 12$',
-        referenceAnswerText: '$12$',
-        tags: ['calculus', 'buzzer'],
-        isArchived: false,
-        options: [],
-        createdBy: adminId,
-        createdAt: now,
-        updatedAt: now,
-      },
-      {
-        id: q6,
-        subjectId: subjPhys,
-        difficulty: 'HARD',
-        questionType: 'SHORT_ANSWER',
-        promptText:
-          'ตัวต้านทาน $6\\,\\Omega$ และ $3\\,\\Omega$ ต่อขนานกัน ความต้านทานรวม $R_{\\text{eq}}$ มีค่ากี่โอห์ม?',
-        mediaUrl: null,
-        explanation: '$\\frac{1}{R_{\\text{eq}}} = \\frac{1}{6} + \\frac{1}{3} = \\frac{1}{2} \\Rightarrow R_{\\text{eq}} = 2\\,\\Omega$',
-        referenceAnswerText: '$2\\,\\Omega$',
-        tags: ['electricity', 'buzzer'],
-        isArchived: false,
-        options: [],
-        createdBy: adminId,
-        createdAt: now,
-        updatedAt: now,
-      },
-    ],
-    questionSets: [
-      {
-        id: crypto.randomUUID(),
-        title: 'STEM Core Pack A (LaTeX Ready)',
-        description: 'ชุดข้อสอบมาตรฐานสำหรับรอบ Simultaneous Quiz (4 ข้อตัวอย่าง)',
-        subjectId: null,
-        questionIds: [q1, q2, q3, q4],
-        createdBy: adminId,
-        createdAt: now,
-        updatedAt: now,
-      },
-    ],
+    questions: [],
+    questionSets: [],
     competitions: [],
     auditLogs: [
       {
@@ -240,14 +104,14 @@ function createInitialSeed(): StoreDatabase {
         action: 'SYSTEM_INITIALIZED',
         entityType: 'system',
         entityId: null,
-        reason: 'Initial roles, subjects, and starter question bank seeded',
+        reason: 'Clean initial seed ready for BIS TALENTS 17 (2026)',
         beforeState: null,
         afterState: null,
         createdAt: now,
       },
     ],
     settings: {
-      organizationName: 'QUIZ ARENA Academic Committee',
+      organizationName: 'โรงเรียนอิสลามบาเจาะวิทยา อำเภอบันนังสตา จังหวัดยะลา (BIS)',
       defaultHostDisconnectPolicy: 'AUTO_PAUSE',
       defaultAntiCheatStrikeLimit: 2,
       defaultLocale: 'th',
@@ -258,9 +122,76 @@ function createInitialSeed(): StoreDatabase {
 
 class LocalFileArenaStore {
   private db: StoreDatabase;
+  private prisma: PrismaClient | null = null;
+  private pgReady = false;
+  private pgWriteChain: Promise<void> = Promise.resolve();
 
   constructor() {
     this.db = this.load();
+  }
+
+  public get storageMode(): 'postgresql-persistent' | 'local-file-store' {
+    return this.pgReady ? 'postgresql-persistent' : 'local-file-store';
+  }
+
+  public async initPersistence(): Promise<void> {
+    const dbUrl = process.env.DATABASE_URL?.trim();
+    if (!dbUrl) return;
+
+    try {
+      this.prisma = new PrismaClient();
+      await this.prisma.$connect();
+      await this.prisma.$executeRawUnsafe(`
+        CREATE TABLE IF NOT EXISTS arena_store_snapshot (
+          id TEXT PRIMARY KEY,
+          payload JSONB NOT NULL,
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+      `);
+
+      const rows = await this.prisma.$queryRawUnsafe<Array<{ payload: StoreDatabase }>>(
+        `SELECT payload FROM arena_store_snapshot WHERE id = 'primary' LIMIT 1`,
+      );
+
+      if (rows[0]?.payload) {
+        const loaded = rows[0].payload;
+        loaded.teamSessions ??= [];
+        loaded.playerAnswers ??= [];
+        loaded.scoreLedger ??= [];
+        loaded.buzzerCycles ??= [];
+        loaded.buzzerAttempts ??= [];
+        loaded.antiCheatEvents ??= [];
+        loaded.connectivityEvents ??= [];
+        loaded.sessionEvents ??= [];
+        this.db = loaded;
+        console.log('[Store] Loaded persistent state from PostgreSQL');
+      } else {
+        await this.prisma.$executeRawUnsafe(
+          `INSERT INTO arena_store_snapshot (id, payload, updated_at) VALUES ('primary', $1::jsonb, NOW()) ON CONFLICT (id) DO UPDATE SET payload = EXCLUDED.payload, updated_at = NOW()`,
+          JSON.stringify(this.db),
+        );
+        console.log('[Store] Initialized fresh clean state in PostgreSQL');
+      }
+      this.pgReady = true;
+    } catch (err) {
+      console.error('[Store] PostgreSQL persistence failed, falling back to local file store:', err);
+      this.pgReady = false;
+    }
+  }
+
+  private schedulePgPersist(serialized: string): void {
+    if (!this.pgReady || !this.prisma) return;
+    const client = this.prisma;
+    this.pgWriteChain = this.pgWriteChain
+      .then(async () => {
+        await client.$executeRawUnsafe(
+          `INSERT INTO arena_store_snapshot (id, payload, updated_at) VALUES ('primary', $1::jsonb, NOW()) ON CONFLICT (id) DO UPDATE SET payload = EXCLUDED.payload, updated_at = NOW()`,
+          serialized,
+        );
+      })
+      .catch((err) => {
+        console.error('[Store] PostgreSQL snapshot save error:', err);
+      });
   }
 
   private load(): StoreDatabase {
@@ -273,6 +204,9 @@ class LocalFileArenaStore {
         parsed.scoreLedger ??= [];
         parsed.buzzerCycles ??= [];
         parsed.buzzerAttempts ??= [];
+        parsed.antiCheatEvents ??= [];
+        parsed.connectivityEvents ??= [];
+        parsed.sessionEvents ??= [];
         return parsed;
       }
     } catch (err) {
@@ -284,13 +218,22 @@ class LocalFileArenaStore {
     seeded.scoreLedger = [];
     seeded.buzzerCycles = [];
     seeded.buzzerAttempts = [];
+    seeded.antiCheatEvents = [];
+    seeded.connectivityEvents = [];
+    seeded.sessionEvents = [];
     this.persist(seeded);
     return seeded;
   }
 
   private persist(data: StoreDatabase = this.db): void {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-    fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2), 'utf8');
+    const serialized = JSON.stringify(data);
+    try {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+      fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2), 'utf8');
+    } catch (err) {
+      console.warn('[Store] Local file write warning:', err);
+    }
+    this.schedulePgPersist(serialized);
   }
 
   public get teamSessions() {

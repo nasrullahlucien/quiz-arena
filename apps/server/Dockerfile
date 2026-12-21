@@ -2,6 +2,9 @@
 FROM node:22-alpine AS base
 WORKDIR /app
 
+# Prisma engine needs OpenSSL on Alpine Linux
+RUN apk add --no-cache openssl
+
 # Copy monorepo package manifests first for layer caching
 COPY package.json package-lock.json tsconfig.base.json ./
 COPY packages/shared/package.json packages/shared/tsconfig.json ./packages/shared/
@@ -15,7 +18,8 @@ RUN npm ci --no-audit --no-fund
 COPY packages/shared ./packages/shared
 COPY apps/server ./apps/server
 
-RUN npm run build --workspace=@quiz-arena/shared \
+RUN npx prisma generate --schema=apps/server/prisma/schema.prisma \
+ && npm run build --workspace=@quiz-arena/shared \
  && npm run build --workspace=@quiz-arena/server
 
 ENV NODE_ENV=production

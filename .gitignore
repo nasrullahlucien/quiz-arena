@@ -15,6 +15,7 @@ build/
 .env.local
 .env.*.local
 apps/server/.data/
+docs/earth-science-questions.csv
 
 # OS & Logs
 .DS_Store
