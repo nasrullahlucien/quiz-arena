@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   ANTI_CHEAT_EVENT_TYPES,
   BUZZER_JUDGMENT_RESULTS,
+  COMPETITION_JOIN_MODES,
   COMPETITION_STATUSES,
   MOBILE_OPTION_DISPLAY_MODES,
   QUESTION_DIFFICULTIES,
@@ -165,6 +166,7 @@ export const createCompetitionWizardSchema = z.object({
     .toUpperCase()
     .regex(/^[A-Z0-9-]{4,12}$/, 'Code must be 4-12 uppercase letters/digits')
     .optional(),
+  joinMode: z.enum(COMPETITION_JOIN_MODES).default('OPEN'),
   hostDisconnectPolicy: z.enum(HOST_DISCONNECT_POLICIES).default('AUTO_PAUSE'),
   rankingConfig: z
     .object({
@@ -181,6 +183,10 @@ export const createCompetitionWizardSchema = z.object({
 
 export const updateCompetitionStatusSchema = z.object({
   status: z.enum(COMPETITION_STATUSES),
+});
+
+export const updateCompetitionJoinModeSchema = z.object({
+  joinMode: z.enum(COMPETITION_JOIN_MODES),
 });
 
 export const updateRoundConfigSchema = z.object({
@@ -279,6 +285,9 @@ export type CreateQuestionInput = z.infer<typeof createQuestionSchema>;
 export type BulkQuestionActionInput = z.infer<typeof bulkQuestionActionSchema>;
 export type CreateQuestionSetInput = z.infer<typeof createQuestionSetSchema>;
 export type CreateCompetitionWizardInput = z.infer<typeof createCompetitionWizardSchema>;
+export type UpdateCompetitionJoinModeInput = z.infer<
+  typeof updateCompetitionJoinModeSchema
+>;
 export type UpdateRoundConfigInput = z.infer<typeof updateRoundConfigSchema>;
 export type CreateTeamInput = z.infer<typeof createTeamSchema>;
 export type AssignRefereeInput = z.infer<typeof assignRefereeSchema>;

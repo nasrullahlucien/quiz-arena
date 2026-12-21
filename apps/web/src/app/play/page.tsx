@@ -3,7 +3,7 @@
 import React, { Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ArrowRight, ShieldCheck, AlertTriangle, Users } from 'lucide-react';
+import { ArrowRight, ShieldCheck, AlertTriangle, Users, UserPlus, Building2 } from 'lucide-react';
 import { Button, StatusBadge, SurfaceCard } from '@quiz-arena/ui';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 import { ThemeToggle } from '@/components/ThemeToggle';
@@ -17,6 +17,7 @@ interface LookupResponse {
     code: string;
     status: string;
     eventTitle: string;
+    joinMode: 'OPEN' | 'PRE_REGISTERED';
   };
   teams: Array<{
     id: string;
@@ -37,6 +38,8 @@ function PlayerJoinInner() {
     (searchParams.get('team') ?? '').toUpperCase(),
   );
   const [pin, setPin] = useState('');
+  const [playerName, setPlayerName] = useState('');
+  const [institution, setInstitution] = useState('');
   const [loadingLookup, setLoadingLookup] = useState(false);
   const [joining, setJoining] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -76,9 +79,13 @@ function PlayerJoinInner() {
     }
   }, [searchParams, handleLookup]);
 
+  const isOpenMode = lookup?.competition.joinMode === 'OPEN';
+
   const handleJoin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!lookup || !selectedTeamCode) return;
+    if (!lookup) return;
+    if (isOpenMode && !playerName.trim()) return;
+    if (!isOpenMode && !selectedTeamCode) return;
     setError(null);
     setJoining(true);
     try {
@@ -86,17 +93,26 @@ function PlayerJoinInner() {
         window.localStorage.getItem(`qa_team_session:${lookup.competition.id}`) ??
         undefined;
 
+      const body = isOpenMode
+        ? {
+            competitionCode: lookup.competition.code,
+            teamName: playerName.trim(),
+            institution: institution.trim(),
+            existingSessionToken: existingToken,
+          }
+        : {
+            competitionCode: lookup.competition.code,
+            teamCode: selectedTeamCode,
+            joinPin: pin.trim(),
+            existingSessionToken: existingToken,
+          };
+
       const res = await apiFetch<{
         sessionToken: string;
         competitionId: string;
       }>('/api/play/join', {
         method: 'POST',
-        body: JSON.stringify({
-          competitionCode: lookup.competition.code,
-          teamCode: selectedTeamCode,
-          joinPin: pin.trim(),
-          existingSessionToken: existingToken,
-        }),
+        body: JSON.stringify(body),
       });
 
       window.localStorage.setItem(
@@ -208,8 +224,15 @@ function PlayerJoinInner() {
           /* P2: Team Verification */
           <SurfaceCard level="surface" padding="lg" className="space-y-5">
             <div className="space-y-1">
-              <div className="flex items-center justify-between">
-                <StatusBadge tone="success">{lookup.competition.code}</StatusBadge>
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <StatusBadge tone="success">{lookup.competition.code}</StatusBadge>
+                  {isOpenMode && (
+                    <StatusBadge tone="primary">
+                      {locale === 'th' ? 'โอเพ่น • ตั้งชื่อเอง' : 'Open Self-Join'}
+                    </StatusBadge>
+                  )}
+                </div>
                 <button
                   type="button"
                   onClick={() => {
@@ -238,51 +261,115 @@ function PlayerJoinInner() {
             )}
 
             <form onSubmit={handleJoin} className="space-y-4">
-              <div className="space-y-1.5">
-                <label className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)]">
-                  <Users className="h-3.5 w-3.5" />
-                  {locale === 'th' ? 'เลือกทีมของคุณ' : 'Select Your Team'}
-                </label>
-                <select
-                  required
-                  value={selectedTeamCode}
-                  onChange={(e) => setSelectedTeamCode(e.target.value)}
-                  className="qa-control w-full min-h-12 rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-3 text-sm font-medium"
-                >
-                  {lookup.teams.map((tm) => (
-                    <option key={tm.id} value={tm.teamCode}>
-                      [{tm.teamCode}] {tm.teamName} {tm.institution ? `— ${tm.institution}` : ''}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              {isOpenMode ? (
+                <>
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="open-team-name"
+                      className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)]"
+                    >
+                      <UserPlus className="h-3.5 w-3.5" />
+                      {locale === 'th'
+                        ? 'ตั้งชื่อผู้เล่น / ชื่อทีม *'
+                        : 'Enter Your Name or Team Name *'}
+                    </label>
+                    <input
+                      id="open-team-name"
+                      required
+                      autoFocus
+                      value={playerName}
+                      onChange={(e) => setPlayerName(e.target.value)}
+                      placeholder={
+                        locale === 'th'
+                          ? 'เช่น ทีมวิทย์ A หรือ ชื่อเล่นของคุณ'
+                          : 'e.g. Science Team A or your name'
+                      }
+                      maxLength={80}
+                      className="qa-control qa-focus w-full min-h-12 rounded-[10px] border-2 border-[var(--border-strong)] bg-[var(--bg-canvas)] px-3.5 text-base font-semibold"
+                    />
+                  </div>
 
-              {selectedTeam && (
-                <div className="rounded-[10px] border border-[var(--accent-primary-border)] bg-[var(--accent-primary-soft)] p-3 text-xs">
-                  <div className="font-bold text-[var(--text-primary)]">
-                    {selectedTeam.teamName} ({selectedTeam.teamCode})
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="open-institution"
+                      className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)]"
+                    >
+                      <Building2 className="h-3.5 w-3.5" />
+                      {locale === 'th'
+                        ? 'โรงเรียน / ห้อง / สถาบัน (ไม่บังคับ)'
+                        : 'School / Class / Institution (Optional)'}
+                    </label>
+                    <input
+                      id="open-institution"
+                      value={institution}
+                      onChange={(e) => setInstitution(e.target.value)}
+                      placeholder={
+                        locale === 'th'
+                          ? 'เช่น โรงเรียนอิสลามบาเจาะวิทยา หรือ ม.6/1'
+                          : 'e.g. BIS or Grade 12/1'
+                      }
+                      maxLength={120}
+                      className="qa-control qa-focus w-full min-h-11 rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-3.5 text-sm"
+                    />
                   </div>
-                  <div className="text-[var(--text-secondary)]">
-                    {selectedTeam.institution || 'Registered Team'}
+                </>
+              ) : (
+                <>
+                  <div className="space-y-1.5">
+                    <label className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)]">
+                      <Users className="h-3.5 w-3.5" />
+                      {locale === 'th' ? 'เลือกทีมของคุณ' : 'Select Your Team'}
+                    </label>
+                    {lookup.teams.length === 0 ? (
+                      <div className="rounded-[10px] border border-[var(--status-warning-border)] bg-[var(--status-warning-soft)] p-3 text-xs text-[var(--status-warning-text)]">
+                        {locale === 'th'
+                          ? 'ยังไม่มีรายชื่อทีมที่ลงทะเบียนในห้องนี้ กรุณาติดต่อผู้จัดงาน'
+                          : 'No teams registered yet for this competition. Please contact the organizer.'}
+                      </div>
+                    ) : (
+                      <select
+                        required
+                        value={selectedTeamCode}
+                        onChange={(e) => setSelectedTeamCode(e.target.value)}
+                        className="qa-control w-full min-h-12 rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-3 text-sm font-medium"
+                      >
+                        {lookup.teams.map((tm) => (
+                          <option key={tm.id} value={tm.teamCode}>
+                            [{tm.teamCode}] {tm.teamName} {tm.institution ? `— ${tm.institution}` : ''}
+                          </option>
+                        ))}
+                      </select>
+                    )}
                   </div>
-                </div>
+
+                  {selectedTeam && (
+                    <div className="rounded-[10px] border border-[var(--accent-primary-border)] bg-[var(--accent-primary-soft)] p-3 text-xs">
+                      <div className="font-bold text-[var(--text-primary)]">
+                        {selectedTeam.teamName} ({selectedTeam.teamCode})
+                      </div>
+                      <div className="text-[var(--text-secondary)]">
+                        {selectedTeam.institution || 'Registered Team'}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-[var(--text-secondary)]">
+                      {locale === 'th' ? 'รหัส PIN ประจำทีม (4 หลัก)' : 'Team Join PIN (4 digits)'}
+                    </label>
+                    <input
+                      required
+                      type="tel"
+                      inputMode="numeric"
+                      value={pin}
+                      onChange={(e) => setPin(e.target.value)}
+                      placeholder="••••"
+                      maxLength={12}
+                      className="qa-tabular qa-control qa-focus w-full min-h-12 rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-4 text-center text-xl font-bold tracking-[0.3em]"
+                    />
+                  </div>
+                </>
               )}
-
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-[var(--text-secondary)]">
-                  {locale === 'th' ? 'รหัส PIN ประจำทีม (4 หลัก)' : 'Team Join PIN (4 digits)'}
-                </label>
-                <input
-                  required
-                  type="tel"
-                  inputMode="numeric"
-                  value={pin}
-                  onChange={(e) => setPin(e.target.value)}
-                  placeholder="••••"
-                  maxLength={12}
-                  className="qa-tabular qa-control qa-focus w-full min-h-12 rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-4 text-center text-xl font-bold tracking-[0.3em]"
-                />
-              </div>
 
               <div className="rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3 text-[11px] leading-relaxed text-[var(--text-secondary)] flex items-start gap-2">
                 <ShieldCheck className="mt-0.5 h-4 w-4 text-[var(--status-success)] shrink-0" />
@@ -299,9 +386,19 @@ function PlayerJoinInner() {
                 size="xl"
                 fullWidth
                 isLoading={joining}
-                disabled={!selectedTeamCode || pin.length < 4}
+                disabled={
+                  isOpenMode
+                    ? playerName.trim().length < 1
+                    : !selectedTeamCode || pin.length < 4
+                }
               >
-                {locale === 'th' ? 'ยืนยันเข้าร่วมในนามทีมนี้' : 'Verify & Enter Arena'}
+                {isOpenMode
+                  ? locale === 'th'
+                    ? 'เข้าร่วมการแข่งขัน'
+                    : 'Join Arena'
+                  : locale === 'th'
+                    ? 'ยืนยันเข้าร่วมในนามทีมนี้'
+                    : 'Verify & Enter Arena'}
               </Button>
             </form>
           </SurfaceCard>

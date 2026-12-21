@@ -10,6 +10,9 @@ export const COMPETITION_STATUSES = [
 ] as const;
 export type CompetitionStatus = (typeof COMPETITION_STATUSES)[number];
 
+export const COMPETITION_JOIN_MODES = ['OPEN', 'PRE_REGISTERED'] as const;
+export type CompetitionJoinMode = (typeof COMPETITION_JOIN_MODES)[number];
+
 export const ROUND_FORMATS = ['SIMULTANEOUS_QUIZ', 'BUZZER_BATTLE'] as const;
 export type RoundFormat = (typeof ROUND_FORMATS)[number];
 

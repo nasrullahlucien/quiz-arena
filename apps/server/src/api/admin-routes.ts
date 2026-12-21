@@ -9,6 +9,7 @@ import {
   createQuestionSetSchema,
   createTeamSchema,
   createUserSchema,
+  updateCompetitionJoinModeSchema,
   updateCompetitionQuestionOverrideSchema,
   updateCompetitionStatusSchema,
   updateEventSchema,
@@ -52,12 +53,18 @@ function shuffle<T>(arr: T[]): T[] {
   return copy;
 }
 
+function effectiveJoinMode(comp: CompetitionRecord): 'OPEN' | 'PRE_REGISTERED' {
+  return comp.joinMode ?? (comp.teams.length === 0 ? 'OPEN' : 'PRE_REGISTERED');
+}
+
 function computeReadiness(comp: CompetitionRecord) {
   const issues: string[] = [];
   if (comp.rounds.length === 0) issues.push('NO_ROUNDS');
   const emptyRounds = comp.rounds.filter((r) => r.questions.length === 0);
   if (emptyRounds.length > 0) issues.push('ROUND_MISSING_QUESTIONS');
-  if (comp.teams.length === 0) issues.push('NO_TEAMS');
+  if (effectiveJoinMode(comp) === 'PRE_REGISTERED' && comp.teams.length === 0) {
+    issues.push('NO_TEAMS');
+  }
   if (comp.referees.length === 0) issues.push('NO_REFEREES');
   return {
     isReady: issues.length === 0,
@@ -713,6 +720,7 @@ export async function registerAdminRoutes(app: FastifyInstance) {
     return {
       competitions: arenaStore.data.competitions.map((c) => ({
         ...c,
+        joinMode: effectiveJoinMode(c),
         eventTitle: evMap.get(c.eventId)?.title ?? 'Unknown Event',
         readiness: computeReadiness(c),
       })),
@@ -737,6 +745,7 @@ export async function registerAdminRoutes(app: FastifyInstance) {
     return {
       competition: {
         ...comp,
+        joinMode: effectiveJoinMode(comp),
         event,
         referees,
         readiness: computeReadiness(comp),
@@ -868,6 +877,7 @@ export async function registerAdminRoutes(app: FastifyInstance) {
       eventId: input.eventId,
       title: input.title,
       code,
+      joinMode: input.joinMode,
       status: input.status,
       hostDisconnectPolicy: input.hostDisconnectPolicy,
       rankingConfig: input.rankingConfig,
@@ -953,6 +963,49 @@ export async function registerAdminRoutes(app: FastifyInstance) {
       });
 
       return { competition: comp };
+    },
+  );
+
+  app.patch(
+    '/api/competitions/:id/join-mode',
+    { preHandler: adminOnly },
+    async (request, reply) => {
+      const { id } = request.params as { id: string };
+      const parsed = updateCompetitionJoinModeSchema.safeParse(request.body);
+      if (!parsed.success) {
+        return reply.code(400).send({
+          error: 'VALIDATION_ERROR',
+          issues: parsed.error.flatten(),
+        });
+      }
+      const comp = arenaStore.data.competitions.find((c) => c.id === id);
+      if (!comp) {
+        return reply.code(404).send({ error: 'NOT_FOUND' });
+      }
+      const before = effectiveJoinMode(comp);
+      comp.joinMode = parsed.data.joinMode;
+      comp.updatedAt = new Date().toISOString();
+
+      const user = request.staffUser!;
+      arenaStore.appendAudit({
+        competitionId: comp.id,
+        actorUserId: user.sub,
+        actorName: user.fullName,
+        actorRole: primaryRoleOf(user.roles),
+        action: 'COMPETITION_JOIN_MODE_UPDATED',
+        entityType: 'competition',
+        entityId: comp.id,
+        beforeState: { joinMode: before },
+        afterState: { joinMode: comp.joinMode },
+      });
+
+      return {
+        competition: {
+          ...comp,
+          joinMode: effectiveJoinMode(comp),
+          readiness: computeReadiness(comp),
+        },
+      };
     },
   );
 

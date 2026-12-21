@@ -30,6 +30,7 @@ interface CompDetail {
   id: string;
   title: string;
   code: string;
+  joinMode: 'OPEN' | 'PRE_REGISTERED';
   status: string;
   event: { id: string; title: string } | null;
   readiness: {
@@ -90,6 +91,7 @@ export default function CompetitionDetailPage() {
   const [availableRefs, setAvailableRefs] = useState<AvailableReferee[]>([]);
   const [tab, setTab] = useState<'rounds' | 'teams' | 'referees'>('rounds');
   const [qrMap, setQrMap] = useState<Record<string, string>>({});
+  const [openQrUrl, setOpenQrUrl] = useState<string>('');
   const [notice, setNotice] = useState<string | null>(null);
 
   // Team Form
@@ -113,12 +115,15 @@ export default function CompetitionDetailPage() {
       setSelectedRefId(rRes.referees[0].id);
     }
 
-    // Generate crisp offline SVG/PNG QR codes for every registered team
+    // Generate crisp offline SVG/PNG QR codes for open join & every registered team
     const origin =
       typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000';
+    const roomJoinUrl = `${origin}/play?code=${cRes.competition.code}`;
+    setOpenQrUrl(await QRCode.toDataURL(roomJoinUrl, { width: 180, margin: 1 }));
+
     const nextQr: Record<string, string> = {};
     for (const tm of cRes.competition.teams) {
-      const joinUrl = `${origin}/play/${cRes.competition.id}?code=${cRes.competition.code}&team=${tm.teamCode}`;
+      const joinUrl = `${origin}/play?code=${cRes.competition.code}&team=${tm.teamCode}`;
       nextQr[tm.id] = await QRCode.toDataURL(joinUrl, { width: 160, margin: 1 });
     }
     setQrMap(nextQr);
@@ -213,6 +218,20 @@ export default function CompetitionDetailPage() {
     await load();
   };
 
+  const handleUpdateJoinMode = async (mode: 'OPEN' | 'PRE_REGISTERED') => {
+    if (!comp || comp.joinMode === mode) return;
+    await apiFetch(`/api/competitions/${comp.id}/join-mode`, {
+      method: 'PATCH',
+      body: JSON.stringify({ joinMode: mode }),
+    });
+    setNotice(
+      mode === 'OPEN'
+        ? 'Switched to Open Self-Join — players can enter their own name without a PIN.'
+        : 'Switched to Pre-Registered mode — players must select a team and enter a 4-digit PIN.',
+    );
+    await load();
+  };
+
   return (
     <AdminShell
       title={comp?.title ?? 'Competition Detail'}
@@ -257,6 +276,9 @@ export default function CompetitionDetailPage() {
                   <span className="qa-tabular rounded bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-bold text-[var(--accent-primary-text)]">
                     JOIN CODE: {comp.code}
                   </span>
+                  <StatusBadge tone={comp.joinMode === 'OPEN' ? 'primary' : 'neutral'}>
+                    {comp.joinMode === 'OPEN' ? 'OPEN SELF-JOIN' : 'PRE-REGISTERED + PIN'}
+                  </StatusBadge>
                   <StatusBadge tone={comp.status === 'READY' ? 'success' : 'warning'}>
                     {comp.status}
                   </StatusBadge>
@@ -392,6 +414,65 @@ export default function CompetitionDetailPage() {
           {/* TAB 2: TEAMS & PRINTABLE QR CODES */}
           {tab === 'teams' && (
             <div className="space-y-4">
+              {/* Join Mode Selector + Open Room QR */}
+              <SurfaceCard level="surface" padding="md" className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div className="text-sm font-bold">Player Join Mode / รูปแบบการเข้าห้อง</div>
+                    <p className="text-xs text-[var(--text-secondary)]">
+                      {comp.joinMode === 'OPEN'
+                        ? 'โอเพ่น: ผู้เล่นสแกน QR หรือกรอกรหัสห้อง แล้วตั้งชื่อทีม/ชื่อตัวเองได้เลย (ไม่ต้องใช้ PIN)'
+                        : 'ลงทะเบียนล่วงหน้า: ผู้เล่นต้องเลือกทีมจากรายการและกรอกรหัส PIN 4 หลัก'}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1.5 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-1 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => handleUpdateJoinMode('OPEN')}
+                      className={[
+                        'rounded px-3 py-1.5 font-semibold cursor-pointer',
+                        comp.joinMode === 'OPEN'
+                          ? 'bg-[var(--accent-primary)] text-white'
+                          : 'text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)]',
+                      ].join(' ')}
+                    >
+                      Open (ตั้งชื่อเอง)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleUpdateJoinMode('PRE_REGISTERED')}
+                      className={[
+                        'rounded px-3 py-1.5 font-semibold cursor-pointer',
+                        comp.joinMode === 'PRE_REGISTERED'
+                          ? 'bg-[var(--accent-primary)] text-white'
+                          : 'text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)]',
+                      ].join(' ')}
+                    >
+                      Pre-Registered + PIN
+                    </button>
+                  </div>
+                </div>
+
+                {comp.joinMode === 'OPEN' && openQrUrl && (
+                  <div className="flex flex-wrap items-center gap-4 rounded-[10px] border border-[var(--accent-primary-border)] bg-[var(--accent-primary-soft)] p-3.5">
+                    <img
+                      src={openQrUrl}
+                      alt={`Open Join QR for ${comp.code}`}
+                      className="h-28 w-28 shrink-0 rounded-[8px] bg-white p-1.5"
+                    />
+                    <div className="space-y-1 text-xs">
+                      <StatusBadge tone="primary">Open Room QR Code</StatusBadge>
+                      <div className="text-sm font-bold text-[var(--text-primary)]">
+                        รหัสห้อง: <span className="qa-tabular">{comp.code}</span>
+                      </div>
+                      <p className="text-[var(--text-secondary)]">
+                        แชร์ QR Code หรือรหัสห้องนี้ให้ผู้เข้าแข่งขัน สแกนแล้วตั้งชื่อเข้าร่วมได้ทันที
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </SurfaceCard>
+
               <SurfaceCard level="surface" padding="md">
                 <form onSubmit={handleAddTeam} className="grid grid-cols-1 gap-3 sm:grid-cols-12 items-end">
                   <div className="space-y-1 sm:col-span-2">

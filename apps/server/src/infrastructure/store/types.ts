@@ -3,6 +3,7 @@ import type {
   BuzzerAttemptOutcome,
   BuzzerCycleStatus,
   BuzzerJudgmentResult,
+  CompetitionJoinMode,
   CompetitionStatus,
   ConnectivityEventType,
   EventStatus,
@@ -253,6 +254,7 @@ export interface CompetitionRecord {
   eventId: string;
   title: string;
   code: string;
+  joinMode?: CompetitionJoinMode;
   status: CompetitionStatus;
   hostDisconnectPolicy: HostDisconnectPolicy;
   rankingConfig: {

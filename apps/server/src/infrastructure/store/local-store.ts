@@ -163,6 +163,9 @@ class LocalFileArenaStore {
         loaded.antiCheatEvents ??= [];
         loaded.connectivityEvents ??= [];
         loaded.sessionEvents ??= [];
+        for (const c of loaded.competitions) {
+          c.joinMode ??= c.teams.length === 0 ? 'OPEN' : 'PRE_REGISTERED';
+        }
         this.db = loaded;
         console.log('[Store] Loaded persistent state from PostgreSQL');
       } else {
@@ -207,6 +210,9 @@ class LocalFileArenaStore {
         parsed.antiCheatEvents ??= [];
         parsed.connectivityEvents ??= [];
         parsed.sessionEvents ??= [];
+        for (const c of parsed.competitions) {
+          c.joinMode ??= c.teams.length === 0 ? 'OPEN' : 'PRE_REGISTERED';
+        }
         return parsed;
       }
     } catch (err) {

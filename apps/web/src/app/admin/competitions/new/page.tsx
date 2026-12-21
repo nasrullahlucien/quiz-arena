@@ -124,6 +124,7 @@ function WizardInner() {
   const [eventId, setEventId] = useState(searchParams.get('eventId') ?? '');
   const [title, setTitle] = useState('');
   const [code, setCode] = useState('');
+  const [joinMode, setJoinMode] = useState<'OPEN' | 'PRE_REGISTERED'>('OPEN');
   const [hostDisconnectPolicy, setHostDisconnectPolicy] = useState<
     'AUTO_PAUSE' | 'NOTIFY_ONLY'
   >('AUTO_PAUSE');
@@ -296,6 +297,7 @@ function WizardInner() {
         eventId,
         title: title.trim(),
         code: code.trim() ? code.trim().toUpperCase() : undefined,
+        joinMode,
         hostDisconnectPolicy,
         rankingConfig: {
           allowNegativeTotalScore: allowNegative,
@@ -434,6 +436,47 @@ function WizardInner() {
                   <option value="AUTO_PAUSE">AUTO_PAUSE (Pause timer automatically)</option>
                   <option value="NOTIFY_ONLY">NOTIFY_ONLY (Alert referee only)</option>
                 </select>
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-[var(--text-secondary)]">
+                Player Join Mode / รูปแบบการเข้าร่วม
+              </label>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={() => setJoinMode('OPEN')}
+                  className={[
+                    'rounded-[10px] border p-3 text-left transition-colors cursor-pointer',
+                    joinMode === 'OPEN'
+                      ? 'border-[var(--accent-primary)] bg-[var(--accent-primary-soft)]'
+                      : 'border-[var(--border-subtle)] bg-[var(--bg-canvas)]',
+                  ].join(' ')}
+                >
+                  <div className="text-sm font-bold text-[var(--text-primary)]">
+                    Open (โอเพ่น — ตั้งชื่อเอง)
+                  </div>
+                  <div className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                    ผู้เล่นกรอกรหัสห้องแล้วตั้งชื่อทีม/ชื่อตัวเองได้เลย ไม่ต้องใช้ PIN
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setJoinMode('PRE_REGISTERED')}
+                  className={[
+                    'rounded-[10px] border p-3 text-left transition-colors cursor-pointer',
+                    joinMode === 'PRE_REGISTERED'
+                      ? 'border-[var(--accent-primary)] bg-[var(--accent-primary-soft)]'
+                      : 'border-[var(--border-subtle)] bg-[var(--bg-canvas)]',
+                  ].join(' ')}
+                >
+                  <div className="text-sm font-bold text-[var(--text-primary)]">
+                    Pre-Registered (ลงทะเบียนล่วงหน้า + PIN)
+                  </div>
+                  <div className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                    ผู้จัดเพิ่มรายชื่อทีมไว้ล่วงหน้า และผู้เล่นต้องเลือกทีม + กรอก PIN 4 หลัก
+                  </div>
+                </button>
               </div>
             </div>
             <label className="flex items-center gap-2 text-sm cursor-pointer">
