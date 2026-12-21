@@ -2,7 +2,7 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import type { RoleCode } from '@quiz-arena/shared';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, setStaffToken } from '@/lib/api';
 
 export interface StaffUser {
   id: string;
@@ -33,6 +33,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const res = await apiFetch<{ user: StaffUser }>('/api/auth/me');
       setUser(res.user);
     } catch {
+      setStaffToken(null);
       setUser(null);
     } finally {
       setIsLoading(false);
@@ -44,10 +45,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [refresh]);
 
   const login = async (email: string, password: string): Promise<StaffUser> => {
-    const res = await apiFetch<{ user: StaffUser }>('/api/auth/login', {
+    const res = await apiFetch<{ user: StaffUser; token?: string }>('/api/auth/login', {
       method: 'POST',
       body: JSON.stringify({ email, password }),
     });
+    if (res.token) {
+      setStaffToken(res.token);
+    }
     setUser(res.user);
     return res.user;
   };
@@ -56,6 +60,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       await apiFetch('/api/auth/logout', { method: 'POST' });
     } finally {
+      setStaffToken(null);
       setUser(null);
     }
   };

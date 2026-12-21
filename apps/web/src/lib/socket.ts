@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
+import { getStaffToken } from '@/lib/api';
 
 export const SOCKET_URL =
   process.env.NEXT_PUBLIC_SOCKET_URL ?? 'http://localhost:4000';
@@ -10,7 +11,16 @@ export function createArenaSocket(auth: {
   role: 'referee' | 'host' | 'player';
   competitionId: string;
   teamSessionToken?: string;
+  staffToken?: string;
 }): Socket {
+  const enrichedAuth =
+    auth.role === 'referee' || auth.role === 'host'
+      ? {
+          ...auth,
+          staffToken: auth.staffToken ?? getStaffToken() ?? undefined,
+        }
+      : auth;
+
   return io(SOCKET_URL, {
     withCredentials: true,
     transports: ['websocket', 'polling'],
@@ -18,7 +28,7 @@ export function createArenaSocket(auth: {
     reconnectionAttempts: Infinity,
     reconnectionDelay: 1000,
     reconnectionDelayMax: 4000,
-    auth,
+    auth: enrichedAuth,
   });
 }
 
